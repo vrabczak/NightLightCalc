@@ -19,6 +19,7 @@ self.addEventListener('install', (event) => {
       await caches.delete(cacheName)
       throw error
     }
+    await self.skipWaiting()
   })())
 })
 

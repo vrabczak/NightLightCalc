@@ -70,6 +70,8 @@ Tento příspěvek představuje noční odhad za jasna. Pro stejné místo se p�
 
 ## Mapová data a offline režim
 
+Při každém načtení produkční aplikace se na serveru ověří dostupnost nové verze. Jakmile se nová verze celá stáhne, stránka se automaticky obnoví. Bez připojení nebo při přerušené aktualizaci můžete dál používat poslední uloženou verzi.
+
 Po prvním načtení produkční verze a dokončení ukládání dat fungují astronomické výpočty ve všech záložkách bez připojení. Přibalený tmavý mapový podklad má nejvyšší podrobnost v Praze, regionální pokrytí v jejím okolí a přehledovou mapu světa. Další podrobné dlaždice, standardní podklad OpenStreetMap a barevnou vrstvu Lorenzova atlasu aplikace načítá online.
 
 Po zapnutí záře měst se z webu autora načte číselná dlaždice atlasu pro vybrané místo. První načtení oblasti vyžaduje připojení. Dokud jsou data nedostupná, aplikace označí zobrazenou osvětlenost jako přirozenou. [Lorenzův atlas 2025 a pokrytí](https://djlorenz.github.io/astronomy/lp/)

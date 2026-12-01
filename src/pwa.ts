@@ -1,11 +1,25 @@
 if (import.meta.env.PROD && 'serviceWorker' in navigator) {
-  const register = () => {
+  const checkForUpdate = async () => {
+    const controller = navigator.serviceWorker.controller
     const url = new URL(import.meta.env.BASE_URL + 'sw.js', document.baseURI)
-    navigator.serviceWorker.register(url).catch((error: unknown) => {
-      console.warn('Registrace offline režimu se nezdařila.', error)
-    })
+    const registration = await navigator.serviceWorker.register(url, { updateViaCache: 'none' })
+    // The initial registration already fetched the worker for this load.
+    if (!registration.active) return
+    await registration.update()
+
+    const worker = registration.installing ?? registration.waiting ?? registration.active
+    if (!controller || !worker || worker === controller) return
+
+    const reloadWhenActive = () => {
+      if (worker.state !== 'activated') return
+      worker.removeEventListener('statechange', reloadWhenActive)
+      window.location.reload()
+    }
+    worker.addEventListener('statechange', reloadWhenActive)
+    reloadWhenActive()
   }
 
-  if (document.readyState === 'complete') register()
-  else window.addEventListener('load', register, { once: true })
+  void checkForUpdate().catch((error: unknown) => {
+    if (navigator.onLine) console.warn('Kontrola aktualizace aplikace se nezdařila.', error)
+  })
 }
