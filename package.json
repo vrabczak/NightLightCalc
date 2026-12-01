@@ -5,7 +5,8 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "test": "node --experimental-strip-types --test tests/illuminance.test.mjs",
+    "test": "node --experimental-strip-types --test",
+    "test:browser": "node --test tests/browser/illuminance.mjs",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview"
   },
@@ -20,6 +21,7 @@
   "devDependencies": {
     "@types/leaflet": "^1.9.16",
     "@types/suncalc": "^1.9.2",
+    "playwright-core": "1.65.1",
     "typescript": "~5.9.3",
     "vite": "^7.2.0"
   }

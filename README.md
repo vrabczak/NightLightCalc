@@ -20,7 +20,9 @@ npm run preview
 
 Adresu místního serveru vypíše Vite. Pro nasazení zkopírujte obsah adresáře `dist` na statický web s HTTPS.
 
-Referenční příklady výpočtu osvětlenosti ověříte příkazem `npm test` v Node.js 22.6 nebo novějším.
+Příkaz `npm test` v Node.js 22.6 nebo novějším ověří výpočet a formátování osvětlenosti. Referenční testy používají úhly odvozené z programu USNO a samostatně počítají očekávanou osvětlenost v luxech. Ověřují také zobrazení slabého měsíčního svitu a přechod přes 1 lx během soumraku v Praze. [USNO Circular 171, výpočet ve FORTRANu](https://archive.org/details/DTIC_ADA182110/page/n22/mode/1up)
+
+Příkaz `npm run test:browser` vyžaduje nainstalovaný Google Chrome. Ověří v mapě, tabulce i grafu soumrak z obrázku 3. Při jasné obloze má aplikace zobrazit celkem **60 mlx**, po přepnutí na **OVC** podle odhadu pro průměrně hustou oblačnost **20 mlx**. [USNO Circular 171, obrázek 3](https://archive.org/details/DTIC_ADA182110/page/n14/mode/1up)
 
 ## Nasazení na GitHub Pages
 
