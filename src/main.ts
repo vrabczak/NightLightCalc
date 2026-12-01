@@ -212,7 +212,7 @@ const skyglowMessages = {
   loading: 'Načítám záři měst. Zatím je zobrazeno pouze přirozené světlo.',
   outside: 'Místo je mimo pokrytí atlasu. Zobrazeno je pouze přirozené světlo.',
   error: 'Data atlasu se nepodařilo načíst. Zobrazeno je pouze přirozené světlo.',
-  ready: 'Záře měst je odhad pro jasnou oblohu. Volba oblačnosti ovlivňuje pouze přirozené světlo.',
+  ready: 'Aplikace přičítá odhad městské záře nad rámec oficiálního modelu United States Naval Observatory pro výpočet přirozené osvětlenosti.',
 } as const
 
 function displaySkyglow(reading: SkyglowReading) {
