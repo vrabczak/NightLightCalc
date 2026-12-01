@@ -1,0 +1,27 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Sestavit a otevřít v Chromu",
+      "type": "shell",
+      "command": "npm run build && npm run preview -- --host 127.0.0.1 --port 0 --open",
+      "options": {
+        "cwd": "${workspaceFolder}",
+        "env": { "BROWSER": "google-chrome" }
+      },
+      "windows": {
+        "options": {
+          "env": { "BROWSER": "chrome.exe" },
+          "shell": { "executable": "cmd.exe", "args": ["/d", "/c"] }
+        }
+      },
+      "osx": {
+        "options": {
+          "env": { "BROWSER": "Google Chrome" }
+        }
+      },
+      "group": { "kind": "build", "isDefault": true },
+      "problemMatcher": []
+    }
+  ]
+}

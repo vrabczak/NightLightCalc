@@ -1,0 +1,157 @@
+.mc-card {
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+}
+.mc-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 20px;
+  padding: 18px 22px;
+  border-bottom: 1px solid var(--border);
+}
+.mc-header h2 { font-size: 17px; font-weight: 600; letter-spacing: -.025em }
+.mc-time { display: block; margin-top: 5px; font: 12px var(--mono); color: var(--muted) }
+.mc-empty { padding: 18px 22px; color: var(--muted); font-size: 13px }
+.mc-ranges {
+  display: inline-flex;
+  align-items: stretch;
+  gap: 3px;
+  padding: 3px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: #10131d;
+}
+.mc-ranges button {
+  padding: 7px 12px;
+  border-radius: 5px;
+  font-size: 12px;
+  font-weight: 550;
+  color: var(--muted);
+}
+.mc-ranges button:hover { color: #eeeff7; background: #20232f }
+.mc-ranges button[aria-pressed=true] {
+  background: #30283f;
+  box-shadow: inset 0 0 0 1px #4e405e;
+  color: #d3c4ff;
+}
+.mc-readings {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 30px;
+  margin: 0;
+  padding: 18px 22px 0;
+}
+.mc-light { --series-color: var(--sun) }
+.mc-moon { --series-color: var(--moon) }
+.mc-readings dt {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.mc-readings dt::before { content: ''; width: 16px; border-top: 2px solid var(--series-color) }
+.mc-readings .mc-moon dt::before { border-top-style: dashed }
+.mc-readings dd { margin: 4px 0 0; color: var(--series-color); font: 500 20px/1.2 var(--mono) }
+.mc-frame {
+  position: relative;
+  height: clamp(300px, 42vh, 500px);
+  margin: 37px 60px 57px 98px;
+}
+.mc-plot, .mc-curves, .mc-probe { position: absolute; inset: 0; width: 100%; height: 100% }
+.mc-plot { background: linear-gradient(180deg, #1c1c28, #151822) }
+.mc-light-tick, .mc-elevation-tick, .mc-tick, .mc-cursor { position: absolute; pointer-events: none }
+.mc-light-tick, .mc-elevation-tick { left: 0; right: 0; height: 0 }
+.mc-light-tick { border-top: 1px solid #333542 }
+.mc-elevation-tick::after {
+  content: '';
+  position: absolute;
+  right: -4px;
+  width: 6px;
+  border-top: 1px solid #8a81a0;
+}
+.mc-horizon { border-top: 1px dashed #716a82 }
+.mc-light-tick span, .mc-elevation-tick span, .mc-overflow span, .mc-tick span {
+  position: absolute;
+  font: 11px/1.3 var(--mono);
+  white-space: nowrap;
+}
+.mc-light-tick span, .mc-overflow span { right: calc(100% + 10px); color: #ddbd91 }
+.mc-light-tick span, .mc-elevation-tick span { transform: translateY(-53%) }
+.mc-elevation-tick span { left: calc(100% + 9px); color: #bcaddf }
+.mc-tick { top: 0; bottom: 0; border-left: 1px solid #333542 }
+.mc-tick span {
+  top: calc(100% + 8px);
+  transform: translateX(-50%);
+  text-align: center;
+  color: #c3c4d2;
+}
+.mc-tick small { display: block; color: var(--muted); font-size: .92em }
+.mc-curves { overflow: hidden; pointer-events: none }
+.mc-curve {
+  fill: none;
+  stroke: var(--series-color);
+  stroke-width: 2.4;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+}
+.mc-curve.mc-moon { stroke-width: 2; stroke-dasharray: 6 4 }
+.mc-overflow {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 13px);
+  left: 0;
+  height: 5px;
+  background: #272936;
+}
+.mc-overflow span { top: 50%; transform: translateY(-50%) }
+.mc-overflow i { position: absolute; top: 0; bottom: 0; background: var(--sun) }
+.mc-cursor { top: 0; bottom: 0; border-left: 1px dashed #e2e1f3a6 }
+.mc-cursor i {
+  position: absolute;
+  width: 9px;
+  height: 9px;
+  border: 1.5px solid #151822;
+  border-radius: 50%;
+  background: var(--series-color);
+  box-shadow: 0 0 0 1px var(--series-color);
+  transform: translate(-55%, -50%);
+}
+.mc-probe { appearance: none; margin: 0; padding: 0; border: 0; opacity: 0; cursor: crosshair; touch-action: pan-y }
+/* The plotted time axis spans the entire control, including its endpoints. */
+.mc-probe::-webkit-slider-thumb { appearance: none; width: 0; height: 1px }
+.mc-probe::-moz-range-thumb { width: 0; height: 1px; border: 0 }
+.mc-frame:focus-within { outline: 2px solid var(--moon); outline-offset: 4px }
+@media (max-width: 620px) {
+  .mc-card {
+    display: flex;
+    flex-direction: column;
+    height: clamp(340px, calc(100cqh - 12px), 580px);
+  }
+  .mc-header { gap: 10px; padding: 13px 12px }
+  .mc-header h2 { font-size: 15px }
+  .mc-time { font-size: 11px }
+  .mc-ranges button { padding: 7px 9px; font-size: 11px }
+  .mc-readings { gap: 8px 18px; padding: 14px 12px 0 }
+  .mc-readings dt { gap: 5px; font-size: 10px }
+  .mc-readings dt::before { width: 12px }
+  .mc-readings dd { font-size: 15px }
+  .mc-frame { flex: 1; min-height: 145px; height: auto; margin: 27px 38px 46px 69px }
+  .mc-light-tick span, .mc-elevation-tick span, .mc-overflow span, .mc-tick span { font-size: 9px }
+  .mc-light-tick span { line-height: 1.05 }
+  .mc-light-tick span, .mc-overflow span { right: calc(100% + 6px) }
+  .mc-elevation-tick span { left: calc(100% + 5px) }
+}
+@media (max-width: 400px) {
+  .mc-header { gap: 5px 8px; padding-block: 8px }
+  .mc-header > div:first-child { display: contents }
+  .mc-header h2 { flex-basis: 100% }
+  .mc-time { margin-top: 0 }
+  .mc-readings { padding-top: 9px }
+}

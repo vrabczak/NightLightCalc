@@ -1,0 +1,58 @@
+# NightLightCalc
+
+Jednostránková aplikace v TypeScriptu s Vitem a Leafletem pro sledování Slunce a Měsíce. Začíná v Praze v aktuálním čase UTC.
+
+## Spuštění
+
+Ve VS Code stiskněte **Ctrl+Shift+B** nebo z nabídky **Terminal → Run Task…** vyberte **Sestavit a otevřít v Chromu**. Úloha sestaví `dist/index.html` a soubory v `dist/assets`, spustí místní server na volném portu a otevře aplikaci v Google Chromu. Server ukončíte pomocí **Ctrl+C** v terminálu úlohy.
+
+```sh
+npm ci
+npm run dev
+```
+
+Pro produkční sestavení s podporou instalace a offline provozu spusťte:
+
+```sh
+npm run build
+npm run preview
+```
+
+Adresu místního serveru vypíše Vite. Pro nasazení zkopírujte obsah adresáře `dist` na statický web s HTTPS.
+
+Referenční příklady výpočtu osvětlenosti ověříte příkazem `npm test` v Node.js 22.6 nebo novějším.
+
+## Ovládání
+
+- Posunutím mapy nebo kliknutím vyberete místo pod středovým zaměřovačem. Tlačítko **Moje poloha** použije polohu zařízení.
+- U zaměřovače je celková osvětlenost. Kliknutím na hodnotu rozbalíte příspěvky Slunce, Měsíce, hvězd a ostatního pozadí oblohy. Mapa, tabulka i graf zobrazují slabé světlo v mililuxech (mlx) a od 1 000 mlx přepnou na luxy (lx).
+- Symboly obíhají kolem zaměřovače podle azimutu měřeného od geografického severu po směru hodinových ručiček. Postranní stupnice ukazují elevaci vůči obzoru. Kliknutím na pásmo **Rozbřesk a soumrak** zobrazíte časy pro vybraný den.
+- Osvětlená část měsíčního symbolu ukazuje fázi ve zvoleném čase. Při poklesu tělesa pod obzor jeho symbol ztmavne.
+- Ovládací prvek **Začátek intervalu** nastaví datum a minutu začátku 48hodinového intervalu. Posuvník mění čas po minutách, šipky na časové ose po hodinách. Přehrávání ukazuje průběh pohybu, tlačítko **Nyní** vrátí aktuální čas.
+- Záložka **Tabulka** uvádí osvětlenost podle zdroje, polohu těles, měsíční fázi a časy událostí pro stejné místo a okamžik. Všechny časy v aplikaci používají UTC.
+- Záložka **Graf** ukazuje celkovou osvětlenost a elevaci Měsíce od západu Slunce do následujícího východu. Zobrazenou noc určuje střed hlavního 48hodinového intervalu. Pokud střed připadá na den, graf zobrazí nadcházející noc. Jezdec a přehrávání posouvají zvýrazněný čas v této noci. Před západem zůstane zvýraznění na levém okraji grafu, po východu na pravém. Jednotlivé minuty můžete odečítat také přímo v grafu myší, dotykem nebo šipkami.
+- Volba **Do 5 mlx** zvětší slabé světlo. Levá osa je od 0 do 1 mlx lineární, s ryskou na 0,2 mlx, a nad 1 mlx logaritmická. Pravá osa udává elevaci ve stupních. Zlatý pruh nad grafem označuje dobu nad 5 mlx. Tlačítko **Celý rozsah** zobrazí celý průběh osvětlenosti za danou noc.
+- V záložce **Kalendář** zvolíte měsíc a rok. První hodnota každého dne hodnotí měsíční svit od půlnoci do východu Slunce, druhá od západu Slunce do půlnoci. Skóre 0–100 % vychází z podílu daného úseku, kdy je Měsíc nad obzorem, a z osvětlené části jeho kotouče.
+- Na úzkém telefonu zůstává časová osa u spodního okraje mapy, tabulky a grafu. Ke kartám Slunce a Měsíce se dostanete přes **Podrobnosti** pod mapou nebo tahem vzhůru po boční stupnici.
+
+## Osvětlenost při jasné obloze
+
+Výpočet předpokládá vodorovnou plochu u hladiny moře s otevřeným výhledem na celou oblohu. Pro Slunce a Měsíc používá model USNO pro jasnou oblohu. Ten zahrnuje přímé světlo i rozptyl v atmosféře, takže příspěvek tělesa klesá i po jeho západu. Pro Měsíc zohledňuje také fázi a vzdálenost. Hluboko pod obzorem jsou velmi malé hodnoty extrapolací modelu. [Janiczek a DeYoung, USNO Circular 171, příloha B](https://archive.org/details/DTIC_ADA182110/page/129/mode/1up)
+
+Noční pozadí má v modelu USNO celkem 0,50 mlx. Z toho aplikace připisuje 0,14 mlx přímému světlu hvězd podle Boumova průměrného odhadu a zbývajících 0,36 mlx vykazuje samostatně. Tyto dvě složky jsou konstantní. [P. J. Bouma, Natural Illumination and Visibility at Night, s. 297](https://pearl-hifi.com/06_Lit_Archive/02_PEARL_Arch/Vol_16/Sec_53/Philips_Tech_Review/PTechReview-05-1940-296.pdf#page=2)
+
+## Mapová data a offline režim
+
+Po prvním načtení produkční verze a dokončení ukládání dat fungují astronomické výpočty ve všech záložkách bez připojení. Přibalený mapový podklad má nejvyšší podrobnost v Praze, regionální pokrytí v jejím okolí a přehledovou mapu světa. Další podrobné dlaždice aplikace načítá online.
+
+Polohy zobrazené na mapě, měsíční fáze a časy událostí zajišťuje SunCalc. Mapové dlaždice v `public/map` pocházejí z OpenFreeMap a používají schéma OpenMapTiles. Data přispěvatelů OpenStreetMap jsou dostupná pod licencí ODbL. [SunCalc](https://github.com/mourner/suncalc) · [OpenFreeMap](https://openfreemap.org/quick_start/) · [OpenMapTiles](https://openmaptiles.org/) · [OpenStreetMap](https://www.openstreetmap.org/copyright) · [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/)
+
+<details>
+<summary>Obrazové podklady</summary>
+
+Ilustrace karet vznikly vestavěným nástrojem ImageGen. Stín na měsíčním kotouči aplikace dopočítává pro vybranou fázi.
+
+- `public/bodies/sun.webp` — “Create a single square scientific illustration asset for a compact astronomy app. Centered zoomed-in full solar disk occupying 78% of frame width. Isolated against solid PERFECT BLACK (#000000) deep space all the way to every edge. Realistic exquisite solar photography, rich golden orange chromosphere, intricate granular surface mottling, sunspots, small prominences and filaments. Thin luminous amber atmospheric edge with a restrained faint glow. Clean disk, evenly visible entire circumference. No other objects, no stars, no typography, no diagrams, no borders. Looks like an observatory solar telescope portrait, not a stylized emoji.”
+- `public/bodies/moon.webp` — “Square astronomical image asset. A clear full moon disk viewed from Earth with realistic recognizable cratered lunar nearside surface and maria. Monochrome silvery lavender-grey moon on solid absolutely black space all the way to each edge. Entire round edge visible, disk precisely centered, fills about 85 percent of square width. Natural three-dimensional tonal modeling at rim, fine grain craters, high-detail realistic observatory photography, subtle cool amethyst cast to surface. No stars, no glow, no text, no border, no other elements.”
+
+</details>

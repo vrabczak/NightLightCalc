@@ -1,0 +1,286 @@
+import '@fontsource-variable/inter/wght.css'
+import '@fontsource/ibm-plex-mono/latin-400.css'
+import '@fontsource/ibm-plex-mono/latin-500.css'
+import './style.css'
+import './pwa'
+import { getDayEvents, getSky, type DayEvents } from './astronomy'
+import { createSkyMap, type MapPoint } from './map'
+import { renderDataTable } from './data-table'
+import { createObservationChart } from './observation-chart'
+import { createMoonlightCalendar } from './moonlight-calendar'
+import { createDatePicker } from './date-picker'
+import { icon } from './icons'
+import { elevationGauge, skyCard, updateSkyPanels, utcTime } from './sky-panels'
+
+const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T
+const prague = { lat: 50.0755, lng: 14.4378 }
+const spanMinutes = 48 * 60
+const minute = 60_000
+const today = new Date()
+const midnightUTC = (date: Date) => new Date(date).setUTCHours(0, 0, 0, 0)
+const formatDate = (options: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat('cs-CZ', { ...options, timeZone: 'UTC' })
+const longDate = formatDate({day:'numeric', month:'long', year:'numeric'})
+const shortDate = formatDate({weekday:'short', day:'numeric', month:'numeric'})
+const compactDate = formatDate({day:'numeric', month:'numeric', year:'numeric'})
+let start = midnightUTC(today)
+let offset = Math.floor((today.getTime() - start) / minute)
+let point: MapPoint = { ...prague }
+const tabs = ['map', 'table', 'chart', 'calendar'] as const
+let tab: (typeof tabs)[number] = 'map'
+let eventKey = ''
+let dayEvents: DayEvents
+let playback: number | undefined
+let noticeTimer: number | undefined
+
+$('app').innerHTML = `
+  <header class="app-header"><div class="header-inner">
+    <div class="brand"><span class="brand-icon"><svg viewBox="0 0 42 42" aria-hidden="true"><g transform="rotate(-32 21 21)" fill="none" stroke="currentColor"><circle cx="21" cy="21" r="10.2" stroke-width="2.2"/><ellipse cx="21" cy="21" rx="18" ry="5.8" stroke-width="2.2"/></g><circle cx="32.5" cy="6.4" r="1.8" fill="currentColor"/></svg></span><span class="brand-name">NightLightCalc</span></div>
+    <nav class="tabs" role="tablist" aria-label="Zobrazení">
+      <button id="map-tab" class="tab active" role="tab" aria-selected="true" aria-controls="map-panel">${icon('map')} Mapa</button>
+      <button id="table-tab" class="tab" role="tab" aria-selected="false" tabindex="-1" aria-controls="table-panel">${icon('table')} Tabulka</button>
+      <button id="chart-tab" class="tab" role="tab" aria-selected="false" tabindex="-1" aria-controls="chart-panel">${icon('chart')} Graf</button>
+      <button id="calendar-tab" class="tab" role="tab" aria-selected="false" tabindex="-1" aria-controls="calendar-panel">${icon('calendar')} Kalendář</button>
+    </nav>
+    <div class="header-meta"><span id="network" class="network"><i></i><span></span></span><span class="meta-separator"></span><span class="utc-clock">${icon('clock', 15)}<time id="clock"></time><b>UTC</b></span></div>
+  </div></header>
+  <main>
+    <div class="overview-heading"><div><h1>Slunce a Měsíc</h1>
+      <div class="location-line">${icon('pin', 15)}<span id="place"></span><i></i><span class="coordinates" id="coordinates"></span></div>
+    </div><div id="interval-control" class="interval-control"><span>Začátek intervalu <b>UTC</b></span>
+      <button id="pick-date" type="button" aria-label="Vybrat datum a čas začátku intervalu v UTC">${icon('calendar', 17)}<span id="start-day"></span><span id="compact-day"></span><i></i><span id="start-hour"></span>${icon('chevron', 14)}</button>
+    </div></div>
+    <div class="observation-scroll" id="observation-scroll">
+    <section id="map-panel" class="map-layout" role="tabpanel" aria-labelledby="map-tab">
+      <article class="map-card">
+        <div class="map-heading"><h2><span>${icon('compass', 20)}</span>Azimutální mapa</h2><button class="geo-button" id="geolocate" title="Určit pozorovací místo podle polohy zařízení">${icon('locate', 15)} <span>Moje poloha</span></button></div>
+        <div class="map-content">${elevationGauge('sun')}<div class="map-viewport">
+          <div id="map" aria-label="Mapa pozorovacího místa"></div>
+          <div class="map-tools"><div class="zoom-box"><button id="zoom-in" aria-label="Přiblížit mapu" title="Přiblížit">${icon('plus', 16)}</button><button id="zoom-out" aria-label="Oddálit mapu" title="Oddálit">${icon('minus', 16)}</button></div>
+          <button id="recenter" aria-label="Vrátit mapu na Prahu" title="Vrátit mapu na Prahu">${icon('locate', 16)}</button></div>
+          <div id="notice" role="status" hidden></div>
+          <div id="twilight-details" hidden><strong>Občanský rozbřesk a soumrak</strong><span>Slunce mezi −6° a obzorem</span>
+          <div>Začátek rozbřesku<b id="dawn-time"></b></div><div>Konec soumraku<b id="dusk-time"></b></div></div>
+          </div>${elevationGauge('moon')}
+        </div>
+        <div class="map-foot"><span>${icon('hand', 14)} Posunutím mapy vyberete místo.</span><button id="show-details" aria-controls="sky-cards">Podrobnosti ${icon('chevron', 14)}</button><button id="twilight-key" aria-controls="twilight-details" aria-expanded="false"><i></i> Rozbřesk a soumrak <b>−6° až 0°</b></button></div>
+      </article>
+      <div class="sky-cards" id="sky-cards" tabindex="-1">${skyCard('sun')}${skyCard('moon')}</div>
+    </section>
+    <section id="table-panel" role="tabpanel" aria-labelledby="table-tab" hidden></section>
+    <section id="chart-panel" role="tabpanel" aria-labelledby="chart-tab" hidden></section>
+    <section id="calendar-panel" role="tabpanel" aria-labelledby="calendar-tab" hidden></section>
+    <footer><span>${icon('globe', 14)} Všechny časy jsou uvedeny v UTC.</span><span id="body-key"><i class="legend-dot sun-dot"></i>Slunce<i class="legend-dot moon-dot"></i>Měsíc</span></footer>
+    </div>
+    <section id="timeline" class="timeline" aria-labelledby="timeline-title">
+      <div class="timeline-top"><h2 id="timeline-title">${icon('clock', 20)}Časová osa <span class="range-badge">48 h</span></h2>
+        <div class="playback"><button id="prev" class="step" title="O hodinu zpět" aria-label="O hodinu zpět">${icon('prev', 15)}</button>
+        <button id="play" class="play" aria-label="Přehrát časovou osu" title="Přehrát časovou osu">${icon('play', 15)}</button>
+        <button id="next" class="step" title="O hodinu vpřed" aria-label="O hodinu vpřed">${icon('next', 15)}</button><i></i>
+        <button id="now" class="now" title="Nastavit aktuální čas">${icon('now', 15)}Nyní</button></div>
+      </div>
+      <div class="timeline-bottom"><div class="selected-time"><div><time id="selected-hour"></time><b>UTC</b></div><span id="selected-date"></span></div>
+        <div class="slider-cell"><div class="slider-rail"><div class="ruler-lines"></div><input id="time-slider" type="range" min="0" max="${spanMinutes}" step="1" value="${offset}" aria-label="Čas na 48hodinové ose v UTC"></div>
+          <div id="hour-labels" class="hour-labels"></div><div id="day-labels" class="day-labels"></div>
+        </div>
+      </div>
+    </section>
+  </main>`
+
+function showNotice(message: string) {
+  $('notice').textContent = message
+  $('notice').hidden = false
+  clearTimeout(noticeTimer)
+  noticeTimer = window.setTimeout(() => { $('notice').hidden = true }, 6000)
+}
+
+const renderChart = createObservationChart($('chart-panel'), spanMinutes)
+const renderCalendar = createMoonlightCalendar($('calendar-panel'))
+const map = createSkyMap($('map'), point, next => {
+  point = next
+  render()
+})
+const picker = createDatePicker($<HTMLButtonElement>('pick-date'), new Date(start), value => {
+  stopPlayback()
+  start = value.getTime()
+  offset = 0
+  renderTimelineLabels()
+  render()
+})
+
+function coordinates() {
+  return `${Math.abs(point.lat).toFixed(4)}° ${point.lat < 0 ? 'S' : 'N'}<span class="coord-comma">,</span> ${Math.abs(point.lng).toFixed(4)}° ${point.lng < 0 ? 'W' : 'E'}`
+}
+
+function renderTimelineLabels() {
+  const first = new Date(start)
+  $('start-day').textContent = longDate.format(first)
+  $('compact-day').textContent = compactDate.format(first)
+  $('start-hour').textContent = utcTime(first)
+  const labels = Array.from({length: 9}, (_, index) => {
+    const time = new Date(start + index * 6 * 60 * minute)
+    return `<span style="left:${index * 12.5}%">${utcTime(time)}</span>`
+  })
+  $('hour-labels').innerHTML = labels.join('')
+  const days = []
+  for (let day = midnightUTC(first); day < start + spanMinutes * minute; day += 24 * 60 * minute) {
+    const from = Math.max(day, start)
+    const to = Math.min(day + 24 * 60 * minute, start + spanMinutes * minute)
+    const pc = (to - from) / (spanMinutes * minute) * 100
+    days.push(`<span style="width:${pc}%">${pc >= 9 ? shortDate.format(new Date(day)) : ''}</span>`)
+  }
+  $('day-labels').innerHTML = days.join('')
+}
+
+function render() {
+  const current = new Date(start + offset * minute)
+  const sky = getSky(current, point.lat, point.lng)
+  const key = [midnightUTC(current), point.lat, point.lng].join('/')
+  if (key !== eventKey) {
+    dayEvents = getDayEvents(current, point.lat, point.lng)
+    eventKey = key
+  }
+  const inPrague = Math.abs(point.lat - prague.lat) < 0.045 && Math.abs(point.lng - prague.lng) < 0.07
+  $('place').textContent = inPrague ? 'Praha, Česko' : 'Vybrané místo'
+  $('coordinates').innerHTML = coordinates()
+  const slider = $<HTMLInputElement>('time-slider')
+  slider.value = String(offset)
+  slider.style.setProperty('--progress', offset / spanMinutes * 100 + '%')
+  slider.setAttribute('aria-valuetext', longDate.format(current) + ', ' + utcTime(current) + ' UTC')
+  $('selected-hour').textContent = utcTime(current)
+  $('selected-date').textContent = longDate.format(current)
+  $<HTMLButtonElement>('prev').disabled = offset === 0
+  $<HTMLButtonElement>('next').disabled = offset === spanMinutes
+  if (tab === 'map') {
+    map.setSky(sky)
+    updateSkyPanels(sky, dayEvents)
+    $('twilight-key').title = $('twilight-band').title
+    $('dawn-time').textContent = dayEvents.dawn ? utcTime(dayEvents.dawn) + ' UTC' : 'Nenastává'
+    $('dusk-time').textContent = dayEvents.dusk ? utcTime(dayEvents.dusk) + ' UTC' : 'Nenastává'
+  } else if (tab === 'table') {
+    renderDataTable($('table-panel'), current, point.lat, point.lng, sky, dayEvents)
+  } else if (tab === 'chart') {
+    renderChart(start, current, point.lat, point.lng)
+  } else {
+    renderCalendar(current, point.lat, point.lng)
+  }
+}
+
+function changeTab(next: typeof tab) {
+  $('observation-scroll').scrollTop = 0
+  tab = next
+  const calendarOpen = next === 'calendar'
+  $('interval-control').hidden = calendarOpen
+  $('timeline').hidden = calendarOpen
+  $('body-key').hidden = calendarOpen || next === 'chart'
+  if (calendarOpen) stopPlayback()
+  for (const name of tabs) {
+    const active = name === next
+    const button = $(name + '-tab')
+    button.classList.toggle('active', active)
+    button.setAttribute('aria-selected', String(active))
+    button.tabIndex = active ? 0 : -1
+    $(name + '-panel').hidden = !active
+  }
+  if (next === 'map') map.resize()
+  render()
+}
+
+for (const [index, name] of tabs.entries()) {
+  $(name + '-tab').addEventListener('click', () => changeTab(name))
+  $(name + '-tab').addEventListener('keydown', event => {
+    let next: typeof tab
+    switch (event.key) {
+      case 'ArrowLeft': next = tabs[(index + tabs.length - 1) % tabs.length]; break
+      case 'ArrowRight': next = tabs[(index + 1) % tabs.length]; break
+      case 'Home': next = tabs[0]; break
+      case 'End': next = tabs[tabs.length - 1]; break
+      default: return
+    }
+    event.preventDefault()
+    changeTab(next)
+    $(next + '-tab').focus()
+  })
+}
+$('zoom-in').onclick = () => map.zoomBy(1)
+$('show-details').onclick = () => {
+  $('sky-cards').focus({ preventScroll: true })
+  $('sky-cards').scrollIntoView({ block: 'start' })
+}
+$('zoom-out').onclick = () => map.zoomBy(-1)
+function toggleTwilight(open: boolean) {
+  $('twilight-details').hidden = !open
+  for (const id of ['twilight-key', 'twilight-band']) $(id).setAttribute('aria-expanded', String(open))
+}
+for (const id of ['twilight-key', 'twilight-band']) {
+  $(id).onclick = () => toggleTwilight($('twilight-details').hidden)
+}
+document.addEventListener('pointerdown', event => {
+  if (!(event.target as Element).closest('#twilight-key, #twilight-band, #twilight-details')) toggleTwilight(false)
+})
+document.addEventListener('keydown', event => { if (event.key === 'Escape') toggleTwilight(false) })
+$('recenter').onclick = () => { map.setLocation(prague); point = { ...prague }; render() }
+$('geolocate').onclick = () => {
+  if (!navigator.geolocation) { showNotice('Tento prohlížeč nepodporuje určení polohy.'); return }
+  const button = $<HTMLButtonElement>('geolocate')
+  button.disabled = true
+  navigator.geolocation.getCurrentPosition(result => {
+    button.disabled = false
+    point = { lat: result.coords.latitude, lng: result.coords.longitude }
+    map.setLocation(point)
+    render()
+  }, error => {
+    button.disabled = false
+    showNotice(error.code === 1 ? 'Přístup k poloze je zakázán. Místo můžete vybrat na mapě.' : 'Polohu se nepodařilo určit. Místo můžete vybrat na mapě.')
+  }, {timeout: 10000, maximumAge: 60000})
+}
+
+function stopPlayback() {
+  clearInterval(playback)
+  playback = undefined
+  $('play').innerHTML = icon('play', 15)
+  $('play').setAttribute('aria-label', 'Přehrát časovou osu')
+  $('play').title = 'Přehrát časovou osu'
+}
+
+$('play').onclick = () => {
+  if (playback !== undefined) { stopPlayback(); return }
+  if (offset >= spanMinutes) offset = 0
+  $('play').innerHTML = icon('pause', 15)
+  $('play').setAttribute('aria-label', 'Pozastavit časovou osu')
+  $('play').title = 'Pozastavit časovou osu'
+  render()
+  playback = window.setInterval(() => {
+    offset = Math.min(offset + 5, spanMinutes)
+    if (offset >= spanMinutes) stopPlayback()
+    render()
+  }, 140)
+}
+function setOffset(next: number) {
+  stopPlayback()
+  offset = Math.max(0, Math.min(next, spanMinutes))
+  render()
+}
+$('prev').onclick = () => setOffset(offset - 60)
+$('next').onclick = () => setOffset(offset + 60)
+$<HTMLInputElement>('time-slider').oninput = event => setOffset(Number((event.target as HTMLInputElement).value))
+$('now').onclick = () => {
+  const now = new Date()
+  if (now.getTime() < start || now.getTime() > start + spanMinutes * minute) {
+    start = midnightUTC(now)
+    picker.setDate(new Date(start))
+    renderTimelineLabels()
+  }
+  setOffset(Math.floor((now.getTime() - start) / minute))
+}
+function updateNetwork() {
+  $('network').classList.toggle('offline', !navigator.onLine)
+  $('network').querySelector('span')!.textContent = navigator.onLine ? 'Online' : 'Offline'
+}
+function updateClock() { $('clock').textContent = new Date().toISOString().slice(11, 19) }
+window.addEventListener('online', updateNetwork)
+window.addEventListener('offline', updateNetwork)
+updateNetwork()
+updateClock()
+window.setInterval(updateClock, 1000)
+renderTimelineLabels()
+render()

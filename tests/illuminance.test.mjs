@@ -1,0 +1,41 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { getClearSkyIlluminance } from '../src/illuminance.ts'
+import { formatIlluminance } from '../src/illuminance-display.ts'
+
+test('display switches from millilux to lux at one lux', () => {
+  assert.equal(formatIlluminance(0.5), '0,50\u00a0mlx')
+  assert.equal(formatIlluminance(990), '990\u00a0mlx')
+  assert.equal(formatIlluminance(1000), '1,0\u00a0lx')
+  assert.equal(formatIlluminance(5000), '5,0\u00a0lx')
+})
+
+test('USNO Circular 171, Figure 3: twilight, bright Moon and total in millilux', () => {
+  const light = getClearSkyIlluminance(new Date('1987-05-11T22:15:00Z'), 58, -4)
+  // The original FORTRAN example prints four decimal places in lux.
+  assert.equal(light.sun.toFixed(1), '27.8')
+  assert.equal(light.moon.toFixed(1), '31.7')
+  assert.equal(light.total.toFixed(1), '60.0')
+})
+
+test('USNO Circular 171, Table A, case III: tropical daylight', () => {
+  const light = getClearSkyIlluminance(new Date('1986-12-18T21:00:00Z'), -23.4, -135.8)
+  assert.equal(Math.round(light.sun / 1000), 123786)
+  assert.ok(light.moon < 0.001)
+})
+
+test('scattered moonlight fades below the horizon after moonset in Prague', () => {
+  const at = time => getClearSkyIlluminance(new Date('2026-12-24T' + time + ':00Z'), 50.0755, 14.4378).moon
+  const above = at('07:30')
+  const below = at('08:00')
+  const lower = at('08:20')
+  assert.ok(above > below && below > lower && lower > 0)
+})
+
+test('dark-sky total includes the stellar contribution exactly once', () => {
+  const light = getClearSkyIlluminance(new Date('2026-12-09T23:00:00Z'), 50.0755, 14.4378)
+  assert.equal(light.stars, 0.14)
+  assert.equal(light.otherBackground, 0.36)
+  assert.ok(Math.abs(light.total - 0.5) < 1e-8)
+  assert.equal(light.total, light.sun + light.moon + light.stars + light.otherBackground)
+})

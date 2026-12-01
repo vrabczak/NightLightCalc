@@ -1,0 +1,153 @@
+.dt-grid {
+  --dt-mono: 'IBM Plex Mono', ui-monospace, monospace;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 16px;
+  color: #f1f0f8;
+  font-variant-numeric: tabular-nums;
+}
+
+.dt-grid .dt-card {
+  min-width: 0;
+  overflow: hidden;
+  background: #151821;
+  border: 1px solid #2b2e3b;
+  border-radius: 12px;
+}
+
+.dt-grid .dt-header,
+.dt-grid .dt-section {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 18px 20px;
+}
+
+.dt-grid h2,
+.dt-grid h3 {
+  margin: 0;
+  color: #f1f0f8;
+  font-size: 15px;
+  line-height: 1.35;
+  font-weight: 600;
+  letter-spacing: -.025em;
+}
+
+.dt-grid .dt-header > span {
+  color: #a4a8ba;
+  font: 11px/1.5 var(--dt-mono);
+  white-space: nowrap;
+}
+
+.dt-grid table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.dt-grid thead {
+  background: #191c26;
+  color: #a8adbf;
+}
+
+.dt-grid thead th {
+  padding: 10px 20px;
+  border-block: 1px solid #2b2e3b;
+  white-space: nowrap;
+  color: inherit;
+  font-size: 11px;
+  font-weight: 550;
+  text-align: right;
+}
+
+.dt-grid thead th:first-child,
+.dt-grid tbody th {
+  text-align: left;
+}
+
+.dt-grid tbody th,
+.dt-grid td,
+.dt-grid .dt-lunar > div {
+  padding: 12px 20px;
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.dt-grid tbody th,
+.dt-grid .dt-lunar dt {
+  color: #c4c7d4;
+  font-weight: 450;
+}
+
+.dt-grid tbody tr + tr,
+.dt-grid .dt-lunar > div + div {
+  border-top: 1px solid #272a35;
+}
+
+.dt-grid td,
+.dt-grid dd {
+  font-family: var(--dt-mono);
+  text-align: right;
+  white-space: nowrap;
+}
+
+.dt-grid .dt-body {
+  display: inline-flex;
+  gap: 5px;
+  align-items: center;
+  vertical-align: middle;
+}
+
+.dt-grid .dt-body svg {
+  width: 15px;
+  height: 15px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.dt-grid .dt-sun { color: #ffbd5b; }
+.dt-grid .dt-moon { color: #b4a1f7; }
+
+.dt-grid .dt-dot {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-right: 10px;
+  vertical-align: .13em;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.dt-grid .dt-section {
+  padding-block: 14px 6px;
+  border-top: 1px solid #2b2e3b;
+}
+
+.dt-grid .dt-section h3 { font-size: 14px; }
+.dt-grid .dt-light { margin-top: 6px; }
+.dt-grid .dt-light tbody th, .dt-grid .dt-light td { padding-block: 8px; }
+.dt-grid .dt-light tbody tr:last-child > * { font-weight: 600; }
+.dt-grid .dt-lunar, .dt-grid dd { margin: 0; }
+.dt-grid .dt-lunar > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  padding-block: 8px;
+}
+.dt-grid .dt-lunar > div:last-child { padding-bottom: 14px; }
+.dt-grid .dt-phase { color: #c7b7ff; font-family: inherit; }
+.dt-grid .dt-absent { color: #9da2b4; font-family: inherit; font-size: 11px; }
+
+@media (max-width: 740px) {
+  .dt-grid { grid-template-columns: 1fr; gap: 12px; }
+}
+
+@media (max-width: 420px) {
+  .dt-grid .dt-header, .dt-grid .dt-section,
+  .dt-grid th, .dt-grid td, .dt-grid .dt-lunar > div { padding-inline: 12px; }
+}
