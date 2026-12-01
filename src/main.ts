@@ -5,7 +5,9 @@ import './style.css'
 import './pwa'
 import { getDayEvents, getSky, type DayEvents } from './astronomy'
 import { createSkyMap, type MapPoint } from './map'
-import { renderDataTable } from './data-table'
+import { createDataTable } from './data-table'
+import type { CloudCover } from './illuminance'
+import { cloudCoverControl } from './illuminance-display'
 import { createObservationChart } from './observation-chart'
 import { createMoonlightCalendar } from './moonlight-calendar'
 import { createDatePicker } from './date-picker'
@@ -25,6 +27,7 @@ const compactDate = formatDate({day:'numeric', month:'numeric', year:'numeric'})
 let start = midnightUTC(today)
 let offset = Math.floor((today.getTime() - start) / minute)
 let point: MapPoint = { ...prague }
+let cloudCover: CloudCover = 'SKC'
 const tabs = ['map', 'table', 'chart', 'calendar'] as const
 let tab: (typeof tabs)[number] = 'map'
 let eventKey = ''
@@ -55,6 +58,7 @@ $('app').innerHTML = `
         <div class="map-heading"><h2><span>${icon('compass', 20)}</span>Azimutální mapa</h2><button class="geo-button" id="geolocate" title="Určit pozorovací místo podle polohy zařízení">${icon('locate', 15)} <span>Moje poloha</span></button></div>
         <div class="map-content">${elevationGauge('sun')}<div class="map-viewport">
           <div id="map" aria-label="Mapa pozorovacího místa"></div>
+          ${cloudCoverControl}
           <div class="map-tools"><div class="zoom-box"><button id="zoom-in" aria-label="Přiblížit mapu" title="Přiblížit">${icon('plus', 16)}</button><button id="zoom-out" aria-label="Oddálit mapu" title="Oddálit">${icon('minus', 16)}</button></div>
           <button id="recenter" aria-label="Vrátit mapu na Prahu" title="Vrátit mapu na Prahu">${icon('locate', 16)}</button></div>
           <div id="notice" role="status" hidden></div>
@@ -93,6 +97,7 @@ function showNotice(message: string) {
   noticeTimer = window.setTimeout(() => { $('notice').hidden = true }, 6000)
 }
 
+const renderTable = createDataTable($('table-panel'))
 const renderChart = createObservationChart($('chart-panel'), spanMinutes)
 const renderCalendar = createMoonlightCalendar($('calendar-panel'))
 const map = createSkyMap($('map'), point, next => {
@@ -133,7 +138,7 @@ function renderTimelineLabels() {
 
 function render() {
   const current = new Date(start + offset * minute)
-  const sky = getSky(current, point.lat, point.lng)
+  const sky = getSky(current, point.lat, point.lng, cloudCover)
   const key = [midnightUTC(current), point.lat, point.lng].join('/')
   if (key !== eventKey) {
     dayEvents = getDayEvents(current, point.lat, point.lng)
@@ -157,9 +162,9 @@ function render() {
     $('dawn-time').textContent = dayEvents.dawn ? utcTime(dayEvents.dawn) + ' UTC' : 'Nenastává'
     $('dusk-time').textContent = dayEvents.dusk ? utcTime(dayEvents.dusk) + ' UTC' : 'Nenastává'
   } else if (tab === 'table') {
-    renderDataTable($('table-panel'), current, point.lat, point.lng, sky, dayEvents)
+    renderTable(current, point.lat, point.lng, sky, dayEvents)
   } else if (tab === 'chart') {
-    renderChart(start, current, point.lat, point.lng)
+    renderChart(start, current, point.lat, point.lng, cloudCover)
   } else {
     renderCalendar(current, point.lat, point.lng)
   }
@@ -183,6 +188,16 @@ function changeTab(next: typeof tab) {
   }
   if (next === 'map') map.resize()
   render()
+}
+
+const cloudSelects = document.querySelectorAll<HTMLSelectElement>('.cloud-control select')
+for (const select of cloudSelects) {
+  select.value = cloudCover
+  select.onchange = () => {
+    cloudCover = select.value as CloudCover
+    for (const other of cloudSelects) other.value = cloudCover
+    render()
+  }
 }
 
 for (const [index, name] of tabs.entries()) {

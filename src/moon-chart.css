@@ -15,6 +15,7 @@
   border-bottom: 1px solid var(--border);
 }
 .mc-header h2 { font-size: 17px; font-weight: 600; letter-spacing: -.025em }
+.mc-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 7px 16px }
 .mc-time { display: block; margin-top: 5px; font: 12px var(--mono); color: var(--muted) }
 .mc-empty { padding: 18px 22px; color: var(--muted); font-size: 13px }
 .mc-ranges {
@@ -137,6 +138,7 @@
   .mc-header { gap: 10px; padding: 13px 12px }
   .mc-header h2 { font-size: 15px }
   .mc-time { font-size: 11px }
+  .mc-controls { gap: 6px }
   .mc-ranges button { padding: 7px 9px; font-size: 11px }
   .mc-readings { gap: 8px 18px; padding: 14px 12px 0 }
   .mc-readings dt { gap: 5px; font-size: 10px }
@@ -153,5 +155,8 @@
   .mc-header > div:first-child { display: contents }
   .mc-header h2 { flex-basis: 100% }
   .mc-time { margin-top: 0 }
+  .mc-controls { width: 100%; justify-content: space-between }
+  .mc-controls .cloud-control { font-size: 11px; gap: 4px }
+  .mc-controls .cloud-control select { padding-inline: 3px; font-size: 11px }
   .mc-readings { padding-top: 9px }
 }

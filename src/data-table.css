@@ -128,6 +128,7 @@
 }
 
 .dt-grid .dt-section h3 { font-size: 14px; }
+.dt-grid .dt-light-heading { align-items: center; flex-wrap: wrap; }
 .dt-grid .dt-light { margin-top: 6px; }
 .dt-grid .dt-light tbody th, .dt-grid .dt-light td { padding-block: 8px; }
 .dt-grid .dt-light tbody tr:last-child > * { font-weight: 600; }

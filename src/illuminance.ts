@@ -1,4 +1,4 @@
-// Clear-sky horizontal illuminance at sea level, USNO Circular 171,
+// Horizontal illuminance at sea level, USNO Circular 171,
 // Janiczek & DeYoung (1987), pp. 20–23 and Appendix B. Angles are in radians.
 const RAD = Math.PI / 180
 const J2000 = Date.UTC(2000, 0, 1, 12)
@@ -6,6 +6,10 @@ const MILLILUX_PER_LUX = 1000
 const NIGHT_BACKGROUND_MLX = 0.5
 // Direct starlight from bright and faint stars, Bouma (1940), p. 297.
 const STARLIGHT_MLX = 0.14
+
+// Representative coverage in eighths of the sky for each METAR category.
+export const cloudCoverOktas = { SKC: 0, FEW: 1.5, SCT: 3.5, BKN: 6, OVC: 8 } as const
+export type CloudCover = keyof typeof cloudCoverOktas
 
 export interface Illuminance {
   /** All components and the total are in millilux. */
@@ -63,7 +67,7 @@ function geometricAltitude(eclipticLon: number, eclipticLat: number, observerLat
 }
 
 /** Latitude and east-positive longitude are supplied in degrees by the map. */
-export function getClearSkyIlluminance(date: Date, latitude: number, longitude: number): Illuminance {
+export function getIlluminance(date: Date, latitude: number, longitude: number, cloudCover: CloudCover = 'SKC'): Illuminance {
   const days = (date.getTime() - J2000) / 86_400_000
   const solarAnomaly = (357.5 + 0.98560 * days) * RAD
   const solarLongitude = (280.46 + 0.98565 * days + 1.91 * Math.sin(solarAnomaly)) * RAD
@@ -78,14 +82,24 @@ export function getClearSkyIlluminance(date: Date, latitude: number, longitude: 
   const distanceFactor = 1 - 0.005 * cosElongation - 0.03 * Math.sin(moonAltitude)
   const topocentricMoonAltitude = moonAltitude - 0.95 * RAD * Math.cos(moonAltitude)
 
-  const solarMlx = 133775 * MILLILUX_PER_LUX * horizontalTransmission(apparentAltitude(sunAltitude))
+  // Estimate mean transmission from the uncovered fraction (USNO SK=1) and
+  // the fraction behind average clouds (SK=3). METAR gives coverage only.
+  const covered = cloudCoverOktas[cloudCover] / 8
+  const transmission = (1 - covered) + covered / 3
+  const solarMlx = 133775 * MILLILUX_PER_LUX * horizontalTransmission(apparentAltitude(sunAltitude)) * transmission
   const lunarMlx = 0.418 * MILLILUX_PER_LUX * phaseFactor / distanceFactor
-    * horizontalTransmission(apparentAltitude(topocentricMoonAltitude))
+    * horizontalTransmission(apparentAltitude(topocentricMoonAltitude)) * transmission
+  const stars = STARLIGHT_MLX * transmission
+  const otherBackground = (NIGHT_BACKGROUND_MLX - STARLIGHT_MLX) * transmission
   return {
     sun: solarMlx,
     moon: lunarMlx,
-    stars: STARLIGHT_MLX,
-    otherBackground: NIGHT_BACKGROUND_MLX - STARLIGHT_MLX,
-    total: solarMlx + lunarMlx + NIGHT_BACKGROUND_MLX,
+    stars,
+    otherBackground,
+    total: solarMlx + lunarMlx + (stars + otherBackground),
   }
+}
+
+export function getClearSkyIlluminance(date: Date, latitude: number, longitude: number): Illuminance {
+  return getIlluminance(date, latitude, longitude, 'SKC')
 }

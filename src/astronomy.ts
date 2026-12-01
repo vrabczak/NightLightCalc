@@ -1,5 +1,5 @@
 import SunCalc from 'suncalc'
-import { getClearSkyIlluminance, type Illuminance } from './illuminance'
+import { getIlluminance, type CloudCover, type Illuminance } from './illuminance'
 
 const DEGREES_PER_RADIAN = 180 / Math.PI
 const DAY_MS = 86_400_000
@@ -53,13 +53,13 @@ export function getMoonElevation(date: Date, latitude: number, longitude: number
   return position(SunCalc.getMoonPosition(date, latitude, longitude)).elevation
 }
 
-export function getSky(date: Date, latitude: number, longitude: number): Sky {
+export function getSky(date: Date, latitude: number, longitude: number, cloudCover: CloudCover = 'SKC'): Sky {
   const sun = SunCalc.getPosition(date, latitude, longitude)
   const moon = SunCalc.getMoonPosition(date, latitude, longitude)
   const light = SunCalc.getMoonIllumination(date)
 
   return {
-    illuminance: getClearSkyIlluminance(date, latitude, longitude),
+    illuminance: getIlluminance(date, latitude, longitude, cloudCover),
     sun: position(sun),
     moon: {
       ...position(moon),

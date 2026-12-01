@@ -1,3 +1,12 @@
+import type { CloudCover } from './illuminance'
+
+const cloudCoverRanges = { SKC: '0', FEW: '1–2', SCT: '3–4', BKN: '5–7', OVC: '8' } satisfies Record<CloudCover, string>
+
+export const cloudCoverControl = `<label class="cloud-control">Oblačnost
+  <select>${Object.entries(cloudCoverRanges).map(([code, oktas]) =>
+    `<option value="${code}">${code} (${oktas}/8)</option>`).join('')}</select>
+</label>`
+
 export const lightSources = [
   ['sun', 'Slunce'],
   ['moon', 'Měsíc'],

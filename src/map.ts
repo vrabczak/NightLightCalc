@@ -260,7 +260,8 @@ function celestialMarker(name: 'sun' | 'moon', position: Position, radius: numbe
 }
 
 function orbitDiagram(width: number, height: number, sky: Sky) {
-  const radius = Math.max(26, Math.min(176, height * .345, width * .37, width / 2 - 30))
+  // Leave room above the north label for the map's cloud-cover selector.
+  const radius = Math.max(26, Math.min(176, height * .345, height / 2 - 78, width * .37, width / 2 - 30))
   const ticks = Array.from({ length: 72 }, (_, i) => {
     const outer = orbitPoint(i * 5, radius + 5)
     const inner = orbitPoint(i * 5, radius + (i % 6 === 0 ? 13 : 8))
@@ -298,10 +299,10 @@ export function createSkyMap(element: HTMLElement, initial: MapPoint, onSelect: 
   element.appendChild(overlay)
   const lightTag = document.createElement('details')
   lightTag.className = 'map-light'
-  lightTag.setAttribute('aria-label', 'Osvětlenost ve vybraném místě při jasné obloze')
+  lightTag.setAttribute('aria-label', 'Osvětlenost ve vybraném místě')
   lightTag.innerHTML = `
-    <summary title="Osvětlenost při jasné obloze podle zdroje"><b data-light="total"></b></summary>
-    <div class="map-light-detail"><p>Osvětlenost při jasné obloze</p>
+    <summary title="Zobrazit osvětlenost podle zdroje"><b data-light="total"></b></summary>
+    <div class="map-light-detail"><p>Osvětlenost podle zdroje</p>
       <dl>${lightSources.filter(([key]) => key !== 'total').map(([key, name]) =>
         `<div><dt>${name}</dt><dd data-light="${key}"></dd></div>`
       ).join('')}</dl>

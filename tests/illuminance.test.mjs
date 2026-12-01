@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { getClearSkyIlluminance } from '../src/illuminance.ts'
+import { getClearSkyIlluminance, getIlluminance } from '../src/illuminance.ts'
 import { formatIlluminance } from '../src/illuminance-display.ts'
 
 test('display switches from millilux to lux at one lux', () => {
@@ -16,6 +16,20 @@ test('USNO Circular 171, Figure 3: twilight, bright Moon and total in millilux',
   assert.equal(light.sun.toFixed(1), '27.8')
   assert.equal(light.moon.toFixed(1), '31.7')
   assert.equal(light.total.toFixed(1), '60.0')
+})
+
+test('METAR cloud cover attenuates each source and the total in the twilight example', () => {
+  const date = new Date('1987-05-11T22:15:00Z')
+  const clear = getClearSkyIlluminance(date, 58, -4)
+  assert.deepEqual(getIlluminance(date, 58, -4), clear)
+  const fractions = { SKC: 1, FEW: 7 / 8, SCT: 17 / 24, BKN: 1 / 2, OVC: 1 / 3 }
+  for (const [cover, fraction] of Object.entries(fractions)) {
+    const light = getIlluminance(date, 58, -4, cover)
+    for (const source of ['sun', 'moon', 'stars', 'otherBackground', 'total']) {
+      assert.ok(Math.abs(light[source] - clear[source] * fraction) < 1e-10, `${cover} ${source}`)
+    }
+    assert.ok(Math.abs(light.total - (light.sun + light.moon + light.stars + light.otherBackground)) < 1e-10)
+  }
 })
 
 test('USNO Circular 171, Table A, case III: tropical daylight', () => {

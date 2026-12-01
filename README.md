@@ -22,10 +22,17 @@ Adresu místního serveru vypíše Vite. Pro nasazení zkopírujte obsah adresá
 
 Referenční příklady výpočtu osvětlenosti ověříte příkazem `npm test` v Node.js 22.6 nebo novějším.
 
+## Nasazení na GitHub Pages
+
+V **Settings → Pages → Build and deployment → Source** vyberte **GitHub Actions**. Pokud prostředí `github-pages` omezuje nasazení podle větví nebo tagů, povolte v něm ty, ze kterých chcete publikovat.
+
+Každý push větve nebo tagu spustí testy a produkční sestavení. Po úspěchu workflow zveřejní obsah `dist/` na stejné adrese. Průběh i odkaz na web najdete v záložce **Actions** v běhu **Deploy to GitHub Pages**.
+
 ## Ovládání
 
 - Posunutím mapy nebo kliknutím vyberete místo pod středovým zaměřovačem. Tlačítko **Moje poloha** použije polohu zařízení.
 - U zaměřovače je celková osvětlenost. Kliknutím na hodnotu rozbalíte příspěvky Slunce, Měsíce, hvězd a ostatního pozadí oblohy. Mapa, tabulka i graf zobrazují slabé světlo v mililuxech (mlx) a od 1 000 mlx přepnou na luxy (lx).
+- Oblačnost zvolíte uprostřed horního okraje mapy nebo v záložkách **Tabulka** a **Graf**. Všechny tři výběry sdílejí jedno nastavení pro celý zobrazený interval. Výchozí volba **SKC** znamená jasnou oblohu.
 - Symboly obíhají kolem zaměřovače podle azimutu měřeného od geografického severu po směru hodinových ručiček. Postranní stupnice ukazují elevaci vůči obzoru. Kliknutím na pásmo **Rozbřesk a soumrak** zobrazíte časy pro vybraný den.
 - Osvětlená část měsíčního symbolu ukazuje fázi ve zvoleném čase. Při poklesu tělesa pod obzor jeho symbol ztmavne.
 - Ovládací prvek **Začátek intervalu** nastaví datum a minutu začátku 48hodinového intervalu. Posuvník mění čas po minutách, šipky na časové ose po hodinách. Přehrávání ukazuje průběh pohybu, tlačítko **Nyní** vrátí aktuální čas.
@@ -35,11 +42,21 @@ Referenční příklady výpočtu osvětlenosti ověříte příkazem `npm test`
 - V záložce **Kalendář** zvolíte měsíc a rok. První hodnota každého dne hodnotí měsíční svit od půlnoci do východu Slunce, druhá od západu Slunce do půlnoci. Skóre 0–100 % vychází z podílu daného úseku, kdy je Měsíc nad obzorem, a z osvětlené části jeho kotouče.
 - Na úzkém telefonu zůstává časová osa u spodního okraje mapy, tabulky a grafu. Ke kartám Slunce a Měsíce se dostanete přes **Podrobnosti** pod mapou nebo tahem vzhůru po boční stupnici.
 
-## Osvětlenost při jasné obloze
+## Výpočet osvětlenosti
 
 Výpočet předpokládá vodorovnou plochu u hladiny moře s otevřeným výhledem na celou oblohu. Pro Slunce a Měsíc používá model USNO pro jasnou oblohu. Ten zahrnuje přímé světlo i rozptyl v atmosféře, takže příspěvek tělesa klesá i po jeho západu. Pro Měsíc zohledňuje také fázi a vzdálenost. Hluboko pod obzorem jsou velmi malé hodnoty extrapolací modelu. [Janiczek a DeYoung, USNO Circular 171, příloha B](https://archive.org/details/DTIC_ADA182110/page/129/mode/1up)
 
-Noční pozadí má v modelu USNO celkem 0,50 mlx. Z toho aplikace připisuje 0,14 mlx přímému světlu hvězd podle Boumova průměrného odhadu a zbývajících 0,36 mlx vykazuje samostatně. Tyto dvě složky jsou konstantní. [P. J. Bouma, Natural Illumination and Visibility at Night, s. 297](https://pearl-hifi.com/06_Lit_Archive/02_PEARL_Arch/Vol_16/Sec_53/Philips_Tech_Review/PTechReview-05-1940-296.pdf#page=2)
+Noční pozadí při jasné obloze má v programu USNO celkem 0,50 mlx. Z toho aplikace připisuje 0,14 mlx přímému světlu hvězd podle Boumova průměrného odhadu a zbývajících 0,36 mlx vykazuje samostatně. [P. J. Bouma, Natural Illumination and Visibility at Night, s. 297](https://pearl-hifi.com/06_Lit_Archive/02_PEARL_Arch/Vol_16/Sec_53/Philips_Tech_Review/PTechReview-05-1940-296.pdf#page=2)
+
+Kód METAR udává podíl oblohy pokrytý oblaky. K odhadu jejich vlivu aplikace používá střed každé kategorie a předpokládá běžný oblak, pro který USNO uvádí třetinovou osvětlenost. Při zakrytém podílu `f` se všechny čtyři příspěvky násobí hodnotou `(1 − f) + f / 3`. Tento převod je odhadem aplikace. Skutečný útlum závisí také na hustotě oblaků a na tom, zda zakrývají Slunce nebo Měsíc. [USNO Circular 171, s. 8 a 20](https://archive.org/stream/DTIC_ADA182110/DTIC_ADA182110_djvu.txt) · [FAA, kategorie pokrytí oblohy v METAR](https://www.faa.gov/air_traffic/publications/atpubs/aim/aim0701.html)
+
+| Oblačnost | Pokrytí v osminách | Odhad osvětlenosti vůči jasné obloze |
+| --- | ---: | ---: |
+| SKC | 0 | 100 % |
+| FEW | 1–2 | 87,5 % |
+| SCT | 3–4 | 70,8 % |
+| BKN | 5–7 | 50 % |
+| OVC | 8 | 33,3 % |
 
 ## Mapová data a offline režim
 
