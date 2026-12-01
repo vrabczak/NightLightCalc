@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { getClearSkyIlluminance, getIlluminance } from '../src/illuminance.ts'
+import { getClearSkyIlluminance, getIlluminance, lorenzSkyglowMlx } from '../src/illuminance.ts'
 import { formatIlluminance } from '../src/illuminance-display.ts'
 
 test('display switches from millilux to lux at one lux', () => {
@@ -52,4 +52,17 @@ test('dark-sky total includes the stellar contribution exactly once', () => {
   assert.equal(light.otherBackground, 0.36)
   assert.ok(Math.abs(light.total - 0.5) < 1e-8)
   assert.equal(light.total, light.sun + light.moon + light.stars + light.otherBackground)
+})
+
+test('Prague skyglow is an optional additive clear-sky estimate for every cloud setting', () => {
+  const date = new Date('2026-12-09T23:00:00Z')
+  const estimate = lorenzSkyglowMlx(36.22432173) // Lorenz 2025 at the initial Prague coordinates.
+  assert.equal(estimate.toFixed(1), '39.1')
+  assert.equal(lorenzSkyglowMlx(0), 0)
+  for (const cover of ['SKC', 'FEW', 'SCT', 'BKN', 'OVC']) {
+    const natural = getIlluminance(date, 50.0755, 14.4378, cover)
+    const combined = getIlluminance(date, 50.0755, 14.4378, cover, estimate)
+    assert.equal(natural.artificialSkyglow, 0)
+    assert.deepEqual(combined, { ...natural, artificialSkyglow: estimate, total: natural.total + estimate })
+  }
 })

@@ -2,7 +2,8 @@ import L from 'leaflet'
 import { VectorTile, type VectorTileFeature } from '@mapbox/vector-tile'
 import Pbf from 'pbf'
 import type { Position, Sky } from './astronomy'
-import { formatIlluminance, lightSources } from './illuminance-display'
+import { lightSources, skyglowMissing, sourceReadout, type SkyglowReading } from './illuminance-display'
+import { LORENZ_ATLAS_YEAR } from './lorenz-atlas'
 import { lunarShadowPath } from './moon-phase'
 import 'leaflet/dist/leaflet.css'
 import './map.css'
@@ -221,6 +222,65 @@ function vectorBasemap() {
   })
 }
 
+function addMapLayers(map: L.Map) {
+  const dark = vectorBasemap().addTo(map)
+  const streets = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    maxZoom: 17,
+    attribution: '<a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a>',
+  })
+  // The atlas uses 1024 px XYZ tiles. Its file zoom 6 corresponds to Leaflet zoom 8.
+  const atlas = L.tileLayer(`https://djlorenz.github.io/astronomy/image_tiles/tiles${LORENZ_ATLAS_YEAR}/tile_{z}_{x}_{y}.png`, {
+    minZoom: 2, maxNativeZoom: 8, maxZoom: 17, zoomOffset: -2, tileSize: 1024,
+    bounds: [[-65, -180], [75, 180]], opacity: 0.5, zIndex: 2,
+    attribution: `<a href="https://djlorenz.github.io/astronomy/lp/colors.html" target="_blank" rel="noopener">Lorenzův atlas ${LORENZ_ATLAS_YEAR} · legenda</a>`,
+  })
+  const menu = document.createElement('details')
+  menu.className = 'map-layers leaflet-control-layers'
+  menu.innerHTML = `
+    <summary class="leaflet-control-layers-toggle" title="Podklady a vrstvy mapy" aria-label="Podklady a vrstvy mapy"></summary>
+    <section class="leaflet-control-layers-list" aria-label="Podklady a vrstvy mapy">
+      <div class="leaflet-control-layers-base" role="group" aria-label="Podklad mapy">
+        <label><input type="radio" name="map-basemap" value="dark" checked> Tmavá mapa</label>
+        <label><input type="radio" name="map-basemap" value="streets"> OpenStreetMap</label>
+      </div>
+      <div class="leaflet-control-layers-separator"></div>
+      <div class="leaflet-control-layers-overlays">
+        <label><input type="checkbox"> Lorenzův atlas ${LORENZ_ATLAS_YEAR}</label>
+      </div>
+    </section>`
+  const summary = menu.querySelector('summary')!
+  menu.onchange = event => {
+    const input = event.target as HTMLInputElement
+    if (input.type === 'checkbox') {
+      if (input.checked) atlas.addTo(map)
+      else atlas.remove()
+    } else {
+      const useStreets = input.value === 'streets'
+      map.removeLayer(useStreets ? dark : streets)
+      map.addLayer(useStreets ? streets : dark)
+    }
+  }
+  menu.onkeydown = event => {
+    event.stopPropagation()
+    if (event.key === 'Escape' && menu.open) {
+      menu.open = false
+      summary.focus()
+    }
+  }
+  L.DomEvent.disableClickPropagation(menu)
+  L.DomEvent.disableScrollPropagation(menu)
+  const closeOnOutsideClick = (event: PointerEvent) => {
+    if (menu.open && !menu.contains(event.target as Node)) menu.open = false
+  }
+  const control = new L.Control({ position: 'topright' })
+  control.onAdd = () => {
+    document.addEventListener('pointerdown', closeOnOutsideClick)
+    return menu
+  }
+  control.onRemove = () => document.removeEventListener('pointerdown', closeOnOutsideClick)
+  control.addTo(map)
+}
+
 const compassDirections = ['N', 'E', 'S', 'W']
 const toRadians = Math.PI / 180
 function orbitPoint(angle: number, radius: number) {
@@ -292,7 +352,7 @@ export function createSkyMap(element: HTMLElement, initial: MapPoint, onSelect: 
     doubleClickZoom: false, worldCopyJump: true,
   })
   map.attributionControl.setPrefix(false)
-  vectorBasemap().addTo(map)
+  addMapLayers(map)
   const overlay = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
   overlay.setAttribute('class', 'sky-orbit')
   overlay.setAttribute('aria-hidden', 'true')
@@ -301,7 +361,7 @@ export function createSkyMap(element: HTMLElement, initial: MapPoint, onSelect: 
   lightTag.className = 'map-light'
   lightTag.setAttribute('aria-label', 'Osvětlenost ve vybraném místě')
   lightTag.innerHTML = `
-    <summary title="Zobrazit osvětlenost podle zdroje"><b data-light="total"></b></summary>
+    <summary title="Zobrazit osvětlenost podle zdroje"><span class="map-natural-only" hidden>Přirozené světlo</span><b data-light="total"></b></summary>
     <div class="map-light-detail"><p>Osvětlenost podle zdroje</p>
       <dl>${lightSources.filter(([key]) => key !== 'total').map(([key, name]) =>
         `<div><dt>${name}</dt><dd data-light="${key}"></dd></div>`
@@ -312,6 +372,8 @@ export function createSkyMap(element: HTMLElement, initial: MapPoint, onSelect: 
   element.appendChild(lightTag)
   const lightReadouts = lightSources.map(([key]) =>
     [key, lightTag.querySelector<HTMLElement>(`[data-light="${key}"]`)!] as const)
+  const naturalOnly = lightTag.querySelector<HTMLElement>('.map-natural-only')!
+  const skyglowRow = lightTag.querySelector<HTMLElement>('[data-light="artificialSkyglow"]')!.parentElement!
   let sky: Sky | undefined
   const draw = () => {
     const width = overlay.clientWidth
@@ -338,9 +400,11 @@ export function createSkyMap(element: HTMLElement, initial: MapPoint, onSelect: 
     onSelect(selected)
   })
   return {
-    setSky(next: Sky) {
+    setSky(next: Sky, skyglow: SkyglowReading) {
       sky = next
-      for (const [key, readout] of lightReadouts) readout.textContent = formatIlluminance(next.illuminance[key])
+      naturalOnly.hidden = !skyglowMissing(skyglow)
+      skyglowRow.hidden = skyglow.status === 'off'
+      for (const [key, readout] of lightReadouts) readout.textContent = sourceReadout(key, next.illuminance, skyglow)
       draw()
     },
     setLocation(point: MapPoint) {

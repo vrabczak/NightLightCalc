@@ -1,7 +1,7 @@
 import { getMoonElevation } from './astronomy'
 import { bindChartProbe, minute, shortDate, stamp } from './chart-time'
 import { getIlluminance, type CloudCover } from './illuminance'
-import { cloudCoverControl, formatIlluminance } from './illuminance-display'
+import { lightingControls, formatIlluminance, skyglowNote, skyglowMissing, type SkyglowReading } from './illuminance-display'
 import { getObservationNight, type ObservationNight } from './observation-night'
 import { angle, utcTime } from './sky-panels'
 import './moon-chart.css'
@@ -10,9 +10,9 @@ const detailMax = 5
 const day = 24 * 60 * minute
 type LightRange = 'detail' | 'full'
 
-function readingAt(time: number, lat: number, lng: number, cloudCover: CloudCover) {
+function readingAt(time: number, lat: number, lng: number, cloudCover: CloudCover, skyglowMlx?: number) {
   const date = new Date(time)
-  return { total: getIlluminance(date, lat, lng, cloudCover).total, elevation: getMoonElevation(date, lat, lng) }
+  return { total: getIlluminance(date, lat, lng, cloudCover, skyglowMlx).total, elevation: getMoonElevation(date, lat, lng) }
 }
 type Reading = ReturnType<typeof readingAt>
 
@@ -96,29 +96,32 @@ export function createObservationChart(panel: HTMLElement, spanMinutes: number) 
   panel.innerHTML = `<article class="mc-card" aria-labelledby="mc-title">
     <header class="mc-header">
       <div><h2 id="mc-title">Osvětlenost a elevace Měsíce</h2><time class="mc-time"></time></div>
-      <div class="mc-controls">${cloudCoverControl}
+      <div class="mc-controls">${lightingControls}
         <div class="mc-ranges" role="group" aria-label="Rozsah osvětlenosti">
           <button type="button" value="detail">Do 5 mlx</button><button type="button" value="full">Celý rozsah</button>
         </div></div>
     </header>
+    ${skyglowNote}
     <p class="mc-empty" hidden>Pro vybrané místo a střed časové osy nelze určit noc od západu do východu Slunce.</p>
     <dl class="mc-readings">
-      <div class="mc-light"><dt title="Osvětlenost na vodorovné ploše">Celková osvětlenost <small title="Lineární do 1 mlx, výše logaritmická">· lin/log</small></dt><dd></dd></div>
+      <div class="mc-light"><dt title="Osvětlenost na vodorovné ploše"><span class="mc-light-name"></span> <small title="Lineární do 1 mlx, výše logaritmická">· lin/log</small></dt><dd></dd></div>
       <div class="mc-moon"><dt>Elevace Měsíce</dt><dd></dd></div>
     </dl>
     <div class="mc-frame"><div class="mc-plot" aria-hidden="true"></div>
-      <input class="mc-probe" type="range" step="1" aria-label="Čas pro odečet celkové osvětlenosti a elevace Měsíce">
+      <input class="mc-probe" type="range" step="1" aria-label="Čas pro odečet osvětlenosti a elevace Měsíce">
     </div>
   </article>`
   const plot = panel.querySelector<HTMLElement>('.mc-plot')!
   const probe = panel.querySelector<HTMLInputElement>('.mc-probe')!
   const timeLabel = panel.querySelector<HTMLTimeElement>('.mc-time')!
   const lightLabel = panel.querySelector<HTMLElement>('.mc-light dd')!
+  const lightName = panel.querySelector<HTMLElement>('.mc-light-name')!
   const moonLabel = panel.querySelector<HTMLElement>('.mc-moon dd')!
   const buttons = panel.querySelectorAll<HTMLButtonElement>('.mc-ranges button')
   const halfSpan = spanMinutes * minute / 2
   let midpoint: number, latitude: number, longitude: number, selectedTime: number
   let cloudCover: CloudCover
+  let skyglowMlx: number | undefined
   let night: ObservationNight | null = null
   let samples: Reading[], grid: string, moveCursor: ReturnType<typeof drawPlot>
   let preferredRange: LightRange | undefined
@@ -126,14 +129,14 @@ export function createObservationChart(panel: HTMLElement, spanMinutes: number) 
   function showReading(time: number) {
     if (!night) return
     time = Math.max(night.sunset, Math.min(time, night.sunrise))
-    const reading = readingAt(time, latitude, longitude, cloudCover)
+    const reading = readingAt(time, latitude, longitude, cloudCover, skyglowMlx)
     const light = formatIlluminance(reading.total), moon = angle(reading.elevation, true)
     lightLabel.textContent = light
     moonLabel.textContent = moon
     timeLabel.textContent = stamp(time)
     timeLabel.dateTime = new Date(time).toISOString()
     probe.value = time === night.sunset ? probe.min : time === night.sunrise ? probe.max : String(Math.round(time / minute))
-    probe.setAttribute('aria-valuetext', `${stamp(time)}, celková osvětlenost ${light}, elevace Měsíce ${moon}`)
+    probe.setAttribute('aria-valuetext', `${stamp(time)}, ${lightName.textContent} ${light}, elevace Měsíce ${moon}`)
     moveCursor(100 * (time - night.sunset) / (night.sunrise - night.sunset), reading)
   }
 
@@ -154,7 +157,8 @@ export function createObservationChart(panel: HTMLElement, spanMinutes: number) 
     const duration = sunrise - sunset
     const sampleMinutes = duration > 2 * day ? 30 : 5
     const steps = Math.max(1, Math.ceil(duration / (sampleMinutes * minute)))
-    samples = Array.from({ length: steps + 1 }, (_, i) => readingAt(sunset + duration * i / steps, latitude, longitude, cloudCover))
+    samples = Array.from({ length: steps + 1 }, (_, i) =>
+      readingAt(sunset + duration * i / steps, latitude, longitude, cloudCover, skyglowMlx))
     grid = timeGrid(night)
     probe.min = String(Math.floor(sunset / minute))
     probe.max = String(Math.ceil(sunrise / minute))
@@ -162,8 +166,9 @@ export function createObservationChart(panel: HTMLElement, spanMinutes: number) 
     redraw()
   }
 
-  return (intervalStart: number, current: Date, lat: number, lng: number, cover: CloudCover) => {
+  return (intervalStart: number, current: Date, lat: number, lng: number, cover: CloudCover, skyglow: SkyglowReading) => {
     const center = intervalStart + halfSpan
+    lightName.textContent = skyglowMissing(skyglow) ? 'Přirozená osvětlenost' : 'Celková osvětlenost'
     const nightChanged = midpoint !== center || latitude !== lat || longitude !== lng
     // The interval midpoint selects the night. The timeline slider only moves
     // the reading, which showReading clamps to that night's two endpoints.
@@ -175,8 +180,9 @@ export function createObservationChart(panel: HTMLElement, spanMinutes: number) 
       for (const el of panel.querySelectorAll<HTMLElement>('.mc-time, .mc-ranges, .mc-readings, .mc-frame')) el.hidden = !night
       panel.querySelector<HTMLElement>('.mc-empty')!.hidden = !!night
     }
-    if (nightChanged || cloudCover !== cover) {
+    if (nightChanged || cloudCover !== cover || skyglowMlx !== skyglow.millilux) {
       cloudCover = cover
+      skyglowMlx = skyglow.millilux
       if (night) drawNight(night)
     }
     selectedTime = current.getTime()

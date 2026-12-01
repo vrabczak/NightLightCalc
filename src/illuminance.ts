@@ -6,6 +6,8 @@ const MILLILUX_PER_LUX = 1000
 const NIGHT_BACKGROUND_MLX = 0.5
 // Direct starlight from bright and faint stars, Bouma (1940), p. 297.
 const STARLIGHT_MLX = 0.14
+// The reference zenith luminance for Lorenz's index (22 mag/arcsec²), in mcd/m².
+const NATURAL_ZENITH_MCD_M2 = 0.172
 
 // Representative coverage in eighths of the sky for each METAR category.
 export const cloudCoverOktas = { SKC: 0, FEW: 1.5, SCT: 3.5, BKN: 6, OVC: 8 } as const
@@ -17,7 +19,14 @@ export interface Illuminance {
   moon: number
   stars: number
   otherBackground: number
+  artificialSkyglow: number
   total: number
+}
+
+/** Clear-sky approximation for an open horizon, Jechow et al. (2020), §3.4. */
+export function lorenzSkyglowMlx(lightPollutionIndex: number): number {
+  const artificialZenithMcdM2 = lightPollutionIndex * NATURAL_ZENITH_MCD_M2
+  return 2 * Math.PI * artificialZenithMcdM2
 }
 
 function apparentAltitude(altitude: number): number {
@@ -67,7 +76,9 @@ function geometricAltitude(eclipticLon: number, eclipticLat: number, observerLat
 }
 
 /** Latitude and east-positive longitude are supplied in degrees by the map. */
-export function getIlluminance(date: Date, latitude: number, longitude: number, cloudCover: CloudCover = 'SKC'): Illuminance {
+export function getIlluminance(
+  date: Date, latitude: number, longitude: number, cloudCover: CloudCover = 'SKC', artificialSkyglowMlx = 0,
+): Illuminance {
   const days = (date.getTime() - J2000) / 86_400_000
   const solarAnomaly = (357.5 + 0.98560 * days) * RAD
   const solarLongitude = (280.46 + 0.98565 * days + 1.91 * Math.sin(solarAnomaly)) * RAD
@@ -96,7 +107,8 @@ export function getIlluminance(date: Date, latitude: number, longitude: number, 
     moon: lunarMlx,
     stars,
     otherBackground,
-    total: solarMlx + lunarMlx + (stars + otherBackground),
+    artificialSkyglow: artificialSkyglowMlx,
+    total: solarMlx + lunarMlx + (stars + otherBackground) + artificialSkyglowMlx,
   }
 }
 

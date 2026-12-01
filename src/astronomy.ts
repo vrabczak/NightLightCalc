@@ -53,13 +53,15 @@ export function getMoonElevation(date: Date, latitude: number, longitude: number
   return position(SunCalc.getMoonPosition(date, latitude, longitude)).elevation
 }
 
-export function getSky(date: Date, latitude: number, longitude: number, cloudCover: CloudCover = 'SKC'): Sky {
+export function getSky(
+  date: Date, latitude: number, longitude: number, cloudCover: CloudCover = 'SKC', artificialSkyglowMlx = 0,
+): Sky {
   const sun = SunCalc.getPosition(date, latitude, longitude)
   const moon = SunCalc.getMoonPosition(date, latitude, longitude)
   const light = SunCalc.getMoonIllumination(date)
 
   return {
-    illuminance: getIlluminance(date, latitude, longitude, cloudCover),
+    illuminance: getIlluminance(date, latitude, longitude, cloudCover, artificialSkyglowMlx),
     sun: position(sun),
     moon: {
       ...position(moon),

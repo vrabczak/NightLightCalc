@@ -135,6 +135,7 @@
     flex-direction: column;
     height: clamp(340px, calc(100cqh - 12px), 580px);
   }
+  .mc-card:has(.skyglow-note:not([hidden])) { min-height: 455px }
   .mc-header { gap: 10px; padding: 13px 12px }
   .mc-header h2 { font-size: 15px }
   .mc-time { font-size: 11px }

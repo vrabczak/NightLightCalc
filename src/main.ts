@@ -6,8 +6,9 @@ import './pwa'
 import { getDayEvents, getSky, type DayEvents } from './astronomy'
 import { createSkyMap, type MapPoint } from './map'
 import { createDataTable } from './data-table'
-import type { CloudCover } from './illuminance'
-import { cloudCoverControl } from './illuminance-display'
+import { lorenzSkyglowMlx, type CloudCover } from './illuminance'
+import { lightingControls, skyglowNote, type SkyglowReading } from './illuminance-display'
+import { getLorenzLpi, isLorenzCoverage } from './lorenz-atlas'
 import { createObservationChart } from './observation-chart'
 import { createMoonlightCalendar } from './moonlight-calendar'
 import { createDatePicker } from './date-picker'
@@ -27,6 +28,8 @@ let start = new Date().setUTCSeconds(0, 0)
 let offset = 0
 let point: MapPoint = { ...prague }
 let cloudCover: CloudCover = 'SKC'
+let skyglow: SkyglowReading = { status: 'off' }
+let skyglowRequest = 0
 const tabs = ['map', 'table', 'chart', 'calendar'] as const
 let tab: (typeof tabs)[number] = 'map'
 let eventKey = ''
@@ -54,17 +57,18 @@ $('app').innerHTML = `
     <div class="observation-scroll" id="observation-scroll">
     <section id="map-panel" class="map-layout" role="tabpanel" aria-labelledby="map-tab">
       <article class="map-card">
-        <div class="map-heading"><h2><span>${icon('compass', 20)}</span>Azimutální mapa</h2><button class="geo-button" id="geolocate" title="Určit pozorovací místo podle polohy zařízení">${icon('locate', 15)} <span>Moje poloha</span></button></div>
+        <div class="map-heading"><h2><span>${icon('compass', 20)}</span>Azimutální mapa</h2></div>
         <div class="map-content">${elevationGauge('sun')}<div class="map-viewport">
           <div id="map" aria-label="Mapa pozorovacího místa"></div>
-          ${cloudCoverControl}
+          ${lightingControls}
           <div class="map-tools"><div class="zoom-box"><button id="zoom-in" aria-label="Přiblížit mapu" title="Přiblížit">${icon('plus', 16)}</button><button id="zoom-out" aria-label="Oddálit mapu" title="Oddálit">${icon('minus', 16)}</button></div>
-          <button id="recenter" aria-label="Vrátit mapu na Prahu" title="Vrátit mapu na Prahu">${icon('locate', 16)}</button></div>
+          <button type="button" id="geolocate" aria-label="Moje poloha" title="Moje poloha">${icon('locate', 17)}</button></div>
           <div id="notice" role="status" hidden></div>
           <div id="twilight-details" hidden><strong>Občanský rozbřesk a soumrak</strong><span>Slunce mezi −6° a obzorem</span>
           <div>Začátek rozbřesku<b id="dawn-time"></b></div><div>Konec soumraku<b id="dusk-time"></b></div></div>
           </div>${elevationGauge('moon')}
         </div>
+        ${skyglowNote}
         <div class="map-foot"><span>${icon('hand', 14)} Posunutím mapy vyberete místo.</span><button id="show-details" aria-controls="sky-cards">Podrobnosti ${icon('chevron', 14)}</button><button id="twilight-key" aria-controls="twilight-details" aria-expanded="false"><i></i> Rozbřesk a soumrak <b>−6° až 0°</b></button></div>
       </article>
       <div class="sky-cards" id="sky-cards" tabindex="-1">${skyCard('sun')}${skyCard('moon')}</div>
@@ -100,8 +104,10 @@ const renderTable = createDataTable($('table-panel'))
 const renderChart = createObservationChart($('chart-panel'), spanMinutes)
 const renderCalendar = createMoonlightCalendar($('calendar-panel'))
 const map = createSkyMap($('map'), point, next => {
+  if (next.lat === point.lat && next.lng === point.lng) return
   point = next
-  render()
+  if (skyglow.status === 'off') render()
+  else refreshSkyglow(true)
 })
 const picker = createDatePicker($<HTMLButtonElement>('pick-date'), new Date(start), value => {
   stopPlayback()
@@ -137,7 +143,7 @@ function renderTimelineLabels() {
 
 function render() {
   const current = new Date(start + offset * minute)
-  const sky = getSky(current, point.lat, point.lng, cloudCover)
+  const sky = getSky(current, point.lat, point.lng, cloudCover, skyglow.millilux)
   const key = [midnightUTC(current), point.lat, point.lng].join('/')
   if (key !== eventKey) {
     dayEvents = getDayEvents(current, point.lat, point.lng)
@@ -155,15 +161,15 @@ function render() {
   $<HTMLButtonElement>('prev').disabled = offset === 0
   $<HTMLButtonElement>('next').disabled = offset === spanMinutes
   if (tab === 'map') {
-    map.setSky(sky)
+    map.setSky(sky, skyglow)
     updateSkyPanels(sky, dayEvents)
     $('twilight-key').title = $('twilight-band').title
     $('dawn-time').textContent = dayEvents.dawn ? utcTime(dayEvents.dawn) + ' UTC' : 'Nenastává'
     $('dusk-time').textContent = dayEvents.dusk ? utcTime(dayEvents.dusk) + ' UTC' : 'Nenastává'
   } else if (tab === 'table') {
-    renderTable(current, point.lat, point.lng, sky, dayEvents)
+    renderTable(current, point.lat, point.lng, sky, dayEvents, skyglow)
   } else if (tab === 'chart') {
-    renderChart(start, current, point.lat, point.lng, cloudCover)
+    renderChart(start, current, point.lat, point.lng, cloudCover, skyglow)
   } else {
     renderCalendar(current, point.lat, point.lng)
   }
@@ -199,6 +205,57 @@ for (const select of cloudSelects) {
   }
 }
 
+const skyglowChecks = document.querySelectorAll<HTMLInputElement>('.skyglow-control input')
+const skyglowNotes = document.querySelectorAll<HTMLElement>('.skyglow-note')
+const skyglowMessages = {
+  off: '',
+  loading: 'Načítám záři měst. Zatím je zobrazeno pouze přirozené světlo.',
+  outside: 'Místo je mimo pokrytí atlasu. Zobrazeno je pouze přirozené světlo.',
+  error: 'Data atlasu se nepodařilo načíst. Zobrazeno je pouze přirozené světlo.',
+  ready: 'Záře měst je odhad pro jasnou oblohu. Volba oblačnosti ovlivňuje pouze přirozené světlo.',
+} as const
+
+function displaySkyglow(reading: SkyglowReading) {
+  skyglow = reading
+  for (const check of skyglowChecks) check.checked = reading.status !== 'off'
+  for (const note of skyglowNotes) {
+    note.hidden = reading.status === 'off'
+    note.querySelector<HTMLElement>('[role="status"]')!.textContent = skyglowMessages[reading.status]
+    note.querySelector<HTMLButtonElement>('.skyglow-retry')!.hidden = reading.status !== 'error'
+    note.querySelector<HTMLAnchorElement>('a')!.hidden = reading.status !== 'ready'
+  }
+  render()
+}
+
+async function refreshSkyglow(enabled: boolean) {
+  const request = ++skyglowRequest
+  if (!enabled) {
+    displaySkyglow({ status: 'off' })
+    return
+  }
+  if (!isLorenzCoverage(point.lat)) {
+    displaySkyglow({ status: 'outside' })
+    return
+  }
+  displaySkyglow({ status: 'loading' })
+  let lpi: number
+  try {
+    lpi = await getLorenzLpi(point.lat, point.lng)
+  } catch {
+    if (request === skyglowRequest) displaySkyglow({ status: 'error' })
+    return
+  }
+  if (request === skyglowRequest) displaySkyglow({ status: 'ready', millilux: lorenzSkyglowMlx(lpi) })
+}
+
+for (const check of skyglowChecks) {
+  check.checked = false
+  check.onchange = () => { void refreshSkyglow(check.checked) }
+}
+for (const note of skyglowNotes) {
+  note.querySelector<HTMLButtonElement>('.skyglow-retry')!.onclick = () => { void refreshSkyglow(true) }
+}
+
 for (const [index, name] of tabs.entries()) {
   $(name + '-tab').addEventListener('click', () => changeTab(name))
   $(name + '-tab').addEventListener('keydown', event => {
@@ -232,16 +289,13 @@ document.addEventListener('pointerdown', event => {
   if (!(event.target as Element).closest('#twilight-key, #twilight-band, #twilight-details')) toggleTwilight(false)
 })
 document.addEventListener('keydown', event => { if (event.key === 'Escape') toggleTwilight(false) })
-$('recenter').onclick = () => { map.setLocation(prague); point = { ...prague }; render() }
 $('geolocate').onclick = () => {
   if (!navigator.geolocation) { showNotice('Tento prohlížeč nepodporuje určení polohy.'); return }
   const button = $<HTMLButtonElement>('geolocate')
   button.disabled = true
   navigator.geolocation.getCurrentPosition(result => {
     button.disabled = false
-    point = { lat: result.coords.latitude, lng: result.coords.longitude }
-    map.setLocation(point)
-    render()
+    map.setLocation({ lat: result.coords.latitude, lng: result.coords.longitude })
   }, error => {
     button.disabled = false
     showNotice(error.code === 1 ? 'Přístup k poloze je zakázán. Místo můžete vybrat na mapě.' : 'Polohu se nepodařilo určit. Místo můžete vybrat na mapě.')

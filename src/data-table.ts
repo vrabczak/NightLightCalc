@@ -1,5 +1,5 @@
 import type { DayEvents, Sky } from './astronomy'
-import { cloudCoverControl, formatIlluminance, lightSources } from './illuminance-display'
+import { lightingControls, lightSources, skyglowMissing, skyglowNote, sourceReadout, type SkyglowReading } from './illuminance-display'
 import './data-table.css'
 
 const number = new Intl.NumberFormat('cs-CZ', { minimumFractionDigits: 1, maximumFractionDigits: 1 })
@@ -44,7 +44,8 @@ export function createDataTable(container: HTMLElement) {
             <th scope="col"><span class="dt-body dt-moon">${moonIcon} Měsíc</span></th></tr></thead>
           <tbody></tbody>
         </table>
-        <div class="dt-section dt-light-heading"><h3 id="dt-light-heading">Osvětlenost</h3>${cloudCoverControl}</div>
+        <div class="dt-section dt-light-heading"><h3 id="dt-light-heading">Osvětlenost</h3>${lightingControls}</div>
+        ${skyglowNote}
         <table class="dt-light" aria-labelledby="dt-light-heading">
           <thead><tr><th scope="col">Zdroj světla</th><th scope="col">Na vodorovné ploše</th></tr></thead>
           <tbody></tbody>
@@ -67,7 +68,7 @@ export function createDataTable(container: HTMLElement) {
   const positions = field('.dt-positions'), eventsTable = field('.dt-events')
   const positionRows = field('.dt-positions tbody'), eventRows = field('.dt-events tbody')
   const lightRows = field('.dt-light tbody'), lunar = field('.dt-lunar')
-  return (date: Date, latitude: number, longitude: number, sky: Sky, events: DayEvents) => {
+  return (date: Date, latitude: number, longitude: number, sky: Sky, events: DayEvents, skyglow: SkyglowReading) => {
     const place = `${number.format(latitude)}°, ${number.format(longitude)}°`
     time.textContent = clock.format(date) + ' UTC'
     dateLabel.textContent = day.format(date)
@@ -76,9 +77,10 @@ export function createDataTable(container: HTMLElement) {
     positionRows.innerHTML = `
       <tr><th scope="row">Azimut</th><td>${number.format(sky.sun.azimuth)}°</td><td>${number.format(sky.moon.azimuth)}°</td></tr>
       <tr><th scope="row">Elevace</th><td>${number.format(sky.sun.elevation)}°</td><td>${number.format(sky.moon.elevation)}°</td></tr>`
-    lightRows.innerHTML = lightSources.map(([key, name]) =>
-      `<tr><th scope="row">${name}</th><td>${formatIlluminance(sky.illuminance[key])}</td></tr>`
-    ).join('')
+    lightRows.innerHTML = lightSources.filter(([key]) => key !== 'artificialSkyglow' || skyglow.status !== 'off').map(([key, name]) => {
+      const label = key === 'total' && skyglowMissing(skyglow) ? 'Přirozené světlo celkem' : name
+      return `<tr><th scope="row">${label}</th><td>${sourceReadout(key, sky.illuminance, skyglow)}</td></tr>`
+    }).join('')
     lunar.innerHTML = `
       <div><dt>Fáze</dt><dd class="dt-phase">${sky.moon.phaseName}</dd></div>
       <div><dt>Osvětlená část</dt><dd>${number.format(sky.moon.illumination)} %</dd></div>

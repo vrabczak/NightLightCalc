@@ -32,9 +32,11 @@ Každý push větve nebo tagu spustí testy a produkční sestavení. Po úspěc
 
 ## Ovládání
 
-- Posunutím mapy nebo kliknutím vyberete místo pod středovým zaměřovačem. Tlačítko **Moje poloha** použije polohu zařízení.
+- Posunutím mapy nebo kliknutím vyberete místo pod středovým zaměřovačem. Tlačítko **Moje poloha** u ovládání přiblížení přesune mapu na polohu zařízení.
+- Vpravo nahoře můžete přepínat mezi tmavou mapou a standardním podkladem OpenStreetMap. Přes kterýkoli podklad lze zapnout poloprůhledný **Lorenzův atlas 2025**. Barvy ukazují modelovaný jas umělé záře v zenitu. Přičtení záře do výsledku ovládá samostatná volba **Záře měst**. [Barevná stupnice atlasu](https://djlorenz.github.io/astronomy/lp/colors.html)
 - U zaměřovače je celková osvětlenost. Kliknutím na hodnotu rozbalíte příspěvky Slunce, Měsíce, hvězd a ostatního pozadí oblohy. Mapa, tabulka i graf zobrazují slabé světlo v mililuxech (mlx) a od 1 000 mlx přepnou na luxy (lx).
 - Oblačnost zvolíte uprostřed horního okraje mapy nebo v záložkách **Tabulka** a **Graf**. Všechny tři výběry sdílejí jedno nastavení pro celý zobrazený interval. Výchozí volba **SKC** znamená jasnou oblohu.
+- Volba **Záře měst** vlevo nahoře na mapě přičte odhad světla z měst rozptýleného oblohou. Po otevření aplikace je vypnutá. Stejnou volbu najdete v tabulce i grafu a všechny tři se přepínají společně.
 - Symboly obíhají kolem zaměřovače podle azimutu měřeného od geografického severu po směru hodinových ručiček. Postranní stupnice ukazují elevaci vůči obzoru. Kliknutím na pásmo **Rozbřesk a soumrak** zobrazíte časy pro vybraný den.
 - Osvětlená část měsíčního symbolu ukazuje fázi ve zvoleném čase. Při poklesu tělesa pod obzor jeho symbol ztmavne.
 - Ovládací prvek **Začátek intervalu** nastaví datum a minutu začátku 48hodinového intervalu. Posuvník mění čas po minutách, šipky na časové ose po hodinách. Přehrávání ukazuje průběh pohybu, tlačítko **Nyní** vrátí aktuální čas.
@@ -50,9 +52,9 @@ Výpočet předpokládá vodorovnou plochu u hladiny moře s otevřeným výhled
 
 Noční pozadí při jasné obloze má v programu USNO celkem 0,50 mlx. Z toho aplikace připisuje 0,14 mlx přímému světlu hvězd podle Boumova průměrného odhadu a zbývajících 0,36 mlx vykazuje samostatně. [P. J. Bouma, Natural Illumination and Visibility at Night, s. 297](https://pearl-hifi.com/06_Lit_Archive/02_PEARL_Arch/Vol_16/Sec_53/Philips_Tech_Review/PTechReview-05-1940-296.pdf#page=2)
 
-Kód METAR udává podíl oblohy pokrytý oblaky. K odhadu jejich vlivu aplikace používá střed každé kategorie a předpokládá běžný oblak, pro který USNO uvádí třetinovou osvětlenost. Při zakrytém podílu `f` se všechny čtyři příspěvky násobí hodnotou `(1 − f) + f / 3`. Tento převod je odhadem aplikace. Skutečný útlum závisí také na hustotě oblaků a na tom, zda zakrývají Slunce nebo Měsíc. [USNO Circular 171, s. 8 a 20](https://archive.org/stream/DTIC_ADA182110/DTIC_ADA182110_djvu.txt) · [FAA, kategorie pokrytí oblohy v METAR](https://www.faa.gov/air_traffic/publications/atpubs/aim/aim0701.html)
+Kód METAR udává podíl oblohy pokrytý oblaky. K odhadu jejich vlivu aplikace používá střed každé kategorie a předpokládá běžný oblak, pro který USNO uvádí třetinovou osvětlenost. Při zakrytém podílu `f` se čtyři příspěvky přirozeného světla násobí hodnotou `(1 − f) + f / 3`. Tento převod je odhadem aplikace. Skutečný útlum závisí také na hustotě oblaků a na tom, zda zakrývají Slunce nebo Měsíc. [USNO Circular 171, s. 8 a 20](https://archive.org/stream/DTIC_ADA182110/DTIC_ADA182110_djvu.txt) · [FAA, kategorie pokrytí oblohy v METAR](https://www.faa.gov/air_traffic/publications/atpubs/aim/aim0701.html)
 
-| Oblačnost | Pokrytí v osminách | Odhad osvětlenosti vůči jasné obloze |
+| Oblačnost | Pokrytí v osminách | Přirozená osvětlenost vůči jasné obloze |
 | --- | ---: | ---: |
 | SKC | 0 | 100 % |
 | FEW | 1–2 | 87,5 % |
@@ -60,9 +62,17 @@ Kód METAR udává podíl oblohy pokrytý oblaky. K odhadu jejich vlivu aplikace
 | BKN | 5–7 | 50 % |
 | OVC | 8 | 33,3 % |
 
+### Světelná záře měst
+
+Atlas Davida Lorenze pro rok 2025 udává poměr umělého a referenčního přirozeného jasu v zenitu (LPI). Referenci 22 mag/arcsec² odpovídá přibližně 0,172 mcd/m². Pro otevřený obzor aplikace odhaduje příspěvek k vodorovné osvětlenosti jako `LPI × 0,172 × 2π` mlx. Koeficient 2π vychází z měření za jasných nocí v okolí Berlína. Pro výchozí polohu v Praze vrací atlas LPI přibližně 36,22, tedy asi **39 mlx** světelné záře. [Atlas Davida Lorenze a definice LPI](https://djlorenz.github.io/astronomy/lp/colors.html) · [Referenční jas zenitu](https://www.nps.gov/subjects/nightskies/NSQmetrics.html) · [Jechow a kol., oddíl 3.4](https://arxiv.org/html/2202.08258v1#S3.SS4)
+
+Tento příspěvek představuje noční odhad za jasna. Pro stejné místo se přičítá jednou v každém okamžiku zobrazeného intervalu při všech volbách oblačnosti. Skutečný vliv mraků na městskou záři závisí mimo jiné na vzdálenosti světelných zdrojů a výšce oblačnosti. [Kocifaj a kol., model vlivu oblačnosti](https://doi.org/10.1073/pnas.2508001122)
+
 ## Mapová data a offline režim
 
-Po prvním načtení produkční verze a dokončení ukládání dat fungují astronomické výpočty ve všech záložkách bez připojení. Přibalený mapový podklad má nejvyšší podrobnost v Praze, regionální pokrytí v jejím okolí a přehledovou mapu světa. Další podrobné dlaždice aplikace načítá online.
+Po prvním načtení produkční verze a dokončení ukládání dat fungují astronomické výpočty ve všech záložkách bez připojení. Přibalený tmavý mapový podklad má nejvyšší podrobnost v Praze, regionální pokrytí v jejím okolí a přehledovou mapu světa. Další podrobné dlaždice, standardní podklad OpenStreetMap a barevnou vrstvu Lorenzova atlasu aplikace načítá online.
+
+Po zapnutí záře měst se z webu autora načte číselná dlaždice atlasu pro vybrané místo. První načtení oblasti vyžaduje připojení. Dokud jsou data nedostupná, aplikace označí zobrazenou osvětlenost jako přirozenou. [Lorenzův atlas 2025 a pokrytí](https://djlorenz.github.io/astronomy/lp/)
 
 Polohy zobrazené na mapě, měsíční fáze a časy událostí zajišťuje SunCalc. Mapové dlaždice v `public/map` pocházejí z OpenFreeMap a používají schéma OpenMapTiles. Data přispěvatelů OpenStreetMap jsou dostupná pod licencí ODbL. [SunCalc](https://github.com/mourner/suncalc) · [OpenFreeMap](https://openfreemap.org/quick_start/) · [OpenMapTiles](https://openmaptiles.org/) · [OpenStreetMap](https://www.openstreetmap.org/copyright) · [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/)
 
