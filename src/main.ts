@@ -18,14 +18,13 @@ const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getEleme
 const prague = { lat: 50.0755, lng: 14.4378 }
 const spanMinutes = 48 * 60
 const minute = 60_000
-const today = new Date()
 const midnightUTC = (date: Date) => new Date(date).setUTCHours(0, 0, 0, 0)
 const formatDate = (options: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat('cs-CZ', { ...options, timeZone: 'UTC' })
 const longDate = formatDate({day:'numeric', month:'long', year:'numeric'})
 const shortDate = formatDate({weekday:'short', day:'numeric', month:'numeric'})
 const compactDate = formatDate({day:'numeric', month:'numeric', year:'numeric'})
-let start = midnightUTC(today)
-let offset = Math.floor((today.getTime() - start) / minute)
+let start = new Date().setUTCSeconds(0, 0)
+let offset = 0
 let point: MapPoint = { ...prague }
 let cloudCover: CloudCover = 'SKC'
 const tabs = ['map', 'table', 'chart', 'calendar'] as const
