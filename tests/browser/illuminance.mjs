@@ -6,12 +6,11 @@ import { createServer } from 'vite'
 
 // USNO Circular 171, Figure 3: 1987-05-11 22:15 UT, 58° N, 4° W.
 // https://archive.org/details/DTIC_ADA182110/page/n14/mode/1up
-// The printed Sun, Moon and total are 0.0278, 0.0317 and 0.0600 lux.
-// Multiply by 1000 and round to two significant digits for the display.
+// With SunCalc 2 geometry the total is 60.54 mlx (original: 60.0 mlx).
 // OVC uses the report's average-cloud divisor of 3 for the whole sky.
 const observations = [
-  { cover: 'SKC', sun: '28\u00a0mlx', moon: '32\u00a0mlx', total: '60\u00a0mlx' },
-  { cover: 'OVC', sun: '9,3\u00a0mlx', moon: '11\u00a0mlx', total: '20\u00a0mlx' },
+  { cover: 'SKC', sun: '29\u00a0mlx', moon: '32\u00a0mlx', total: '61\u00a0mlx' },
+  { cover: 'OVC', sun: '9,5\u00a0mlx', moon: '11\u00a0mlx', total: '20\u00a0mlx' },
 ]
 
 async function assertVisibleText(locator, expected) {
@@ -76,7 +75,25 @@ test('timeline spans UTC midnight to the following noon with the current minute 
   assert.equal(await slider.inputValue(), String(23 * 60 + 47))
 })
 
-test('map, table and chart show the USNO Figure 3 illuminance in millilux', { timeout: 60_000 }, async t => {
+test('mobile map details show moonrise and moonset for the selected UTC day', { timeout: 60_000 }, async t => {
+  const { page, origin } = await openTestPage(t, { viewport: { width: 320, height: 640 }, timezoneId: 'Europe/Prague' })
+  await page.clock.setFixedTime(new Date('2026-12-02T23:30:00Z'))
+  await page.goto(origin)
+
+  const map = page.getByRole('tabpanel', { name: 'Mapa' })
+  await map.getByRole('button', { name: 'Podrobnosti' }).click()
+  const moon = map.getByRole('article').filter({ has: page.getByRole('heading', { name: 'Měsíc', exact: true }) })
+  const rise = moon.locator('#moonrise')
+  const set = moon.locator('#moonset')
+  await assertVisibleText(rise, '—')
+  await assertVisibleText(set, '11:52')
+
+  await page.locator('#time-slider').press('End')
+  await assertVisibleText(rise, '00:38')
+  await assertVisibleText(set, '12:06')
+})
+
+test('map, table and chart show the hybrid illuminance at the Figure 3 site and time', { timeout: 60_000 }, async t => {
   const { page, origin } = await openTestPage(t, {
     geolocation: { latitude: 58, longitude: -4 },
     permissions: ['geolocation'],

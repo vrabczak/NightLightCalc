@@ -3,6 +3,13 @@ import test from 'node:test'
 import { getClearSkyIlluminance, getIlluminance, lorenzSkyglowMlx } from '../src/illuminance.ts'
 import { formatIlluminance } from '../src/illuminance-display.ts'
 
+test('display shows zero below 0.01 millilux and rounds faint light to hundredths', () => {
+  assert.equal(formatIlluminance(0), '0\u00a0mlx')
+  assert.equal(formatIlluminance(0.0099), '0\u00a0mlx')
+  assert.equal(formatIlluminance(0.01), '0,01\u00a0mlx')
+  assert.equal(formatIlluminance(0.015), '0,02\u00a0mlx')
+})
+
 test('display switches from millilux to lux at one lux', () => {
   assert.equal(formatIlluminance(0.5), '0,50\u00a0mlx')
   assert.equal(formatIlluminance(990), '990\u00a0mlx')
@@ -10,12 +17,11 @@ test('display switches from millilux to lux at one lux', () => {
   assert.equal(formatIlluminance(5000), '5,0\u00a0lx')
 })
 
-test('USNO Circular 171, Figure 3: twilight, bright Moon and total in millilux', () => {
+test('updated geometry stays within 1 mlx of each printed Figure 3 value', () => {
   const light = getClearSkyIlluminance(new Date('1987-05-11T22:15:00Z'), 58, -4)
-  // The original FORTRAN example prints four decimal places in lux.
-  assert.equal(light.sun.toFixed(1), '27.8')
-  assert.equal(light.moon.toFixed(1), '31.7')
-  assert.equal(light.total.toFixed(1), '60.0')
+  for (const [source, original] of Object.entries({ sun: 27.8, moon: 31.7, total: 60.0 })) {
+    assert.ok(Math.abs(light[source] - original) < 1, source)
+  }
 })
 
 test('METAR cloud cover attenuates each source and the total in the twilight example', () => {
@@ -34,7 +40,7 @@ test('METAR cloud cover attenuates each source and the total in the twilight exa
 
 test('USNO Circular 171, Table A, case III: tropical daylight', () => {
   const light = getClearSkyIlluminance(new Date('1986-12-18T21:00:00Z'), -23.4, -135.8)
-  assert.equal(Math.round(light.sun / 1000), 123786)
+  assert.ok(Math.abs(light.sun / 1000 - 123786) < 5) // original printed lux, new solar position
   assert.ok(light.moon < 0.001)
 })
 

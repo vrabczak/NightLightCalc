@@ -43,10 +43,11 @@ export function skyCard(body: Body) {
       <div><span>Azimut</span><strong id="${body}-az"></strong></div>
       <div><span>Elevace</span><strong id="${body}-el"></strong></div>
     </div>
-    <div class="card-bottom">${isSun
-      ? `<span>${icon('rise', 16)} Východ <b id="rise"></b></span><i></i><span>${icon('set', 16)} Západ <b id="set"></b></span>`
-      : `<span>${icon('phase', 16)} Osvětlení</span><div class="illumination-track"><i id="illumination-bar"></i></div><b id="illumination"></b>`
-    }</div>
+    ${isSun ? '' : `<div class="card-bottom"><span>${icon('phase', 16)} Osvětlení</span><div class="illumination-track"><i id="illumination-bar"></i></div><b id="illumination"></b></div>`}
+    <div class="card-bottom rise-set">
+      <span>${icon('rise', 16)} Východ <b id="${isSun ? 'rise' : 'moonrise'}"></b></span><i></i>
+      <span>${icon('set', 16)} Západ <b id="${isSun ? 'set' : 'moonset'}"></b></span>
+    </div>
   </article>`
 }
 
@@ -67,6 +68,8 @@ export function updateSkyPanels(sky: Sky, events: DayEvents) {
   document.getElementById('moon-status')!.textContent = sky.moon.phaseName
   document.getElementById('rise')!.textContent = utcTime(events.sunrise)
   document.getElementById('set')!.textContent = utcTime(events.sunset)
+  document.getElementById('moonrise')!.textContent = utcTime(events.moonrise)
+  document.getElementById('moonset')!.textContent = utcTime(events.moonset)
   document.getElementById('illumination')!.textContent = formatNumber.format(sky.moon.illumination) + ' %'
   document.getElementById('illumination-bar')!.style.width = sky.moon.illumination + '%'
   document.getElementById('lunar-shadow')!.setAttribute('d', lunarShadowPath(sky.moon.phase))

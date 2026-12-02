@@ -1,9 +1,7 @@
-import SunCalc from 'suncalc'
-import { getIlluminance, type CloudCover, type Illuminance } from './illuminance'
+import * as SunCalc from 'suncalc'
+import { getIlluminanceFromPositions, type CloudCover, type Illuminance } from './illuminance'
 
-const DEGREES_PER_RADIAN = 180 / Math.PI
 const DAY_MS = 86_400_000
-const SOLAR_EVENTS = ['dawn', 'sunrise', 'solarNoon', 'sunset', 'dusk'] as const
 
 export interface Position {
   /** Degrees clockwise from geographical north. */
@@ -26,15 +24,7 @@ export interface Sky {
   }
 }
 
-type SolarEvent = (typeof SOLAR_EVENTS)[number]
-export type DayEvents = Record<SolarEvent | 'moonrise' | 'moonset', Date | null>
-
-function position(body: { azimuth: number; altitude: number }): Position {
-  return {
-    azimuth: (body.azimuth * DEGREES_PER_RADIAN + 180) % 360,
-    elevation: body.altitude * DEGREES_PER_RADIAN,
-  }
-}
+export type DayEvents = Record<'dawn' | 'sunrise' | 'solarNoon' | 'sunset' | 'dusk' | 'moonrise' | 'moonset', Date | null>
 
 function moonPhaseName(phase: number): string {
   // Give the principal phases a short window so their names can be observed
@@ -49,10 +39,6 @@ function moonPhaseName(phase: number): string {
   return 'Ubývající srpek'
 }
 
-export function getMoonElevation(date: Date, latitude: number, longitude: number): number {
-  return position(SunCalc.getMoonPosition(date, latitude, longitude)).elevation
-}
-
 export function getSky(
   date: Date, latitude: number, longitude: number, cloudCover: CloudCover = 'SKC', artificialSkyglowMlx = 0,
 ): Sky {
@@ -61,10 +47,11 @@ export function getSky(
   const light = SunCalc.getMoonIllumination(date)
 
   return {
-    illuminance: getIlluminance(date, latitude, longitude, cloudCover, artificialSkyglowMlx),
-    sun: position(sun),
+    illuminance: getIlluminanceFromPositions(sun, moon, light.fraction, cloudCover, artificialSkyglowMlx),
+    sun: { azimuth: sun.azimuth, elevation: sun.altitude },
     moon: {
-      ...position(moon),
+      azimuth: moon.azimuth,
+      elevation: moon.altitude,
       phase: light.phase,
       phaseName: moonPhaseName(light.phase),
       illumination: light.fraction * 100,
@@ -77,34 +64,27 @@ export function getDayEvents(date: Date, latitude: number, longitude: number): D
   const midnight = new Date(date)
   const start = midnight.setUTCHours(0, 0, 0, 0)
   const end = start + DAY_MS
-  function onSelectedDay(event?: Date): Date | null {
+  function onSelectedDay(event?: Date | null): Date | null {
     if (!event) return null
     const time = event.getTime()
     return time >= start && time < end ? event : null
   }
 
-  const lunar = SunCalc.getMoonTimes(midnight, latitude, longitude, true)
+  const solar = SunCalc.getTimes(midnight, latitude, longitude, 0, 0)
+  const lunar = SunCalc.getMoonTimes(midnight, latitude, longitude, 0)
   const events: DayEvents = {
-    dawn: null, sunrise: null, solarNoon: null, sunset: null, dusk: null,
+    dawn: solar.dawn, sunrise: solar.sunrise, solarNoon: onSelectedDay(solar.solarNoon),
+    sunset: solar.sunset, dusk: solar.dusk,
     moonrise: onSelectedDay(lunar.rise),
     moonset: onSelectedDay(lunar.set),
   }
   // A crossing computed at the very end of yesterday can round to exactly
   // 00:00:00.000 UTC today in the JavaScript Date representation.
   if (!events.moonrise || !events.moonset) {
-    const previous = SunCalc.getMoonTimes(new Date(start - DAY_MS), latitude, longitude, true)
+    const previous = SunCalc.getMoonTimes(new Date(start - DAY_MS), latitude, longitude, 0)
     events.moonrise ??= onSelectedDay(previous.rise)
     events.moonset ??= onSelectedDay(previous.set)
   }
 
-  // SunCalc groups events by solar transit. At some longitudes one UTC day
-  // contains the sunset of one solar cycle and the sunrise of the next.
-  for (const dayOffset of [-1, 0, 1]) {
-    const noon = new Date(start + (dayOffset + 0.5) * DAY_MS)
-    const solar = SunCalc.getTimes(noon, latitude, longitude)
-    for (const key of SOLAR_EVENTS) {
-      events[key] ??= onSelectedDay(solar[key])
-    }
-  }
   return events
 }

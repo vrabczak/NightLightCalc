@@ -1,7 +1,7 @@
-import SunCalc from 'suncalc'
+import { getTimes } from 'suncalc'
+import { isSunUp } from './horizon.ts'
 
 const dayMs = 86_400_000
-const sunriseAltitude = -0.833 * Math.PI / 180
 
 interface DaylightSegment {
   start: number
@@ -16,11 +16,11 @@ export function getDaylightSegments(start: number, end: number, lat: number, lng
   // because their sunrise or sunset can fall inside the requested UTC window.
   const crossings: { time: number, daylight: boolean }[] = []
   for (let time = start - dayMs; time <= end + dayMs; time += dayMs) {
-    const times = SunCalc.getTimes(new Date(time), lat, lng)
-    const sunrise = times.sunrise.getTime()
-    const sunset = times.sunset.getTime()
-    if (sunrise >= start && sunrise < end) crossings.push({ time: sunrise, daylight: true })
-    if (sunset >= start && sunset < end) crossings.push({ time: sunset, daylight: false })
+    const times = getTimes(new Date(time), lat, lng)
+    const sunrise = times.sunrise?.getTime()
+    const sunset = times.sunset?.getTime()
+    if (sunrise !== undefined && sunrise >= start && sunrise < end) crossings.push({ time: sunrise, daylight: true })
+    if (sunset !== undefined && sunset >= start && sunset < end) crossings.push({ time: sunset, daylight: false })
   }
   crossings.sort((a, b) => a.time - b.time)
 
@@ -28,7 +28,7 @@ export function getDaylightSegments(start: number, end: number, lat: number, lng
   // continuously sunlit interval from a dark one, including at the poles.
   let daylight = crossings.length
     ? !crossings[0].daylight
-    : SunCalc.getPosition(new Date((start + end) / 2), lat, lng).altitude >= sunriseAltitude
+    : isSunUp((start + end) / 2, lat, lng)
   const segments: DaylightSegment[] = []
   let from = start
   for (const crossing of crossings) {

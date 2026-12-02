@@ -1,9 +1,8 @@
-import SunCalc from 'suncalc'
-import { getDayEvents, type DayEvents } from './astronomy'
+import { getTimes, type SunTimes } from 'suncalc'
+import { isSunUp } from './horizon'
 
 const DAY = 86_400_000
 const SOLAR_YEAR = 366 * DAY
-const SUNSET_ALTITUDE = -0.833 * Math.PI / 180
 
 export interface ObservationNight {
   sunset: number
@@ -15,7 +14,7 @@ export interface ObservationNight {
  * endpoints of a polar night. */
 export function getObservationNight(selected: Date, latitude: number, longitude: number): ObservationNight | null {
   const time = selected.getTime()
-  const days = new Map<number, DayEvents>()
+  const days = new Map<number, SunTimes>()
 
   function crossing(event: 'sunset' | 'sunrise' | 'solarNoon', from: number, to: number): number | null {
     const step = from <= to ? DAY : -DAY
@@ -24,7 +23,7 @@ export function getObservationNight(selected: Date, latitude: number, longitude:
     for (let day = first; step > 0 ? day <= last : day >= last; day += step) {
       let events = days.get(day)
       if (!events) {
-        events = getDayEvents(new Date(day), latitude, longitude)
+        events = getTimes(new Date(day), latitude, longitude, 0, 0)
         days.set(day, events)
       }
       const stamp = events[event]?.getTime()
@@ -33,7 +32,6 @@ export function getObservationNight(selected: Date, latitude: number, longitude:
     return null
   }
 
-  const sunIsDown = (at: number) => SunCalc.getPosition(new Date(at), latitude, longitude).altitude < SUNSET_ALTITUDE
   const lastSet = crossing('sunset', time, time - DAY)
   const lastRise = crossing('sunrise', time, time - DAY)
   const nextSet = crossing('sunset', time + 1, time + DAY)
@@ -48,7 +46,7 @@ export function getObservationNight(selected: Date, latitude: number, longitude:
   if (previous === time) isNight = lastSet === time
   else if (previous === lastSet && next === nextRise) isNight = true
   else if (previous === lastRise && next === nextSet) isNight = false
-  else isNight = sunIsDown(time)
+  else isNight = !isSunUp(time, latitude, longitude)
 
   const sunset = isNight
     ? lastSet ?? crossing('sunset', time - DAY, time - SOLAR_YEAR)
@@ -62,7 +60,7 @@ export function getObservationNight(selected: Date, latitude: number, longitude:
     // adjacent sunrise. Exclude such a gap when its central day is sunlit.
     const centralDay = (sunset + sunrise - DAY) / 2
     const noon = crossing('solarNoon', centralDay, sunrise)
-    if (noon !== null && !sunIsDown(noon)) return null
+    if (noon !== null && isSunUp(noon, latitude, longitude)) return null
   }
   return { sunset, sunrise }
 }

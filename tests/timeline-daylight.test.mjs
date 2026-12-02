@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import SunCalc from 'suncalc'
+import * as SunCalc from 'suncalc'
 import { getDaylightSegments } from '../src/timeline-daylight.ts'
 
 const hour = 3_600_000
@@ -22,16 +22,19 @@ test('the Prague timeline switches at sunrise and sunset on both UTC dates', () 
   assert.deepEqual(getDaylightSegments(sunrise, sunset, lat, lng), [
     { start: sunrise, end: sunset, daylight: true },
   ])
+  for (const [from, to, daylight] of [[sunrise - 90_000, sunrise - 60_000, false], [sunrise + 60_000, sunrise + 90_000, true]]) {
+    assert.deepEqual(getDaylightSegments(from, to, lat, lng), [{ start: from, end: to, daylight }])
+  }
 })
 
 test('daylight can span UTC midnight on either side of the date line', () => {
   for (const lng of [-179.9, 179.9]) {
-    const first = SunCalc.getTimes(new Date(start), 0, lng)
-    const next = SunCalc.getTimes(new Date(start + 24 * hour), 0, lng)
+    const first = SunCalc.getTimes(new Date(start), 0, lng, 0, 0)
+    const next = SunCalc.getTimes(new Date(start + 24 * hour), 0, lng, 0, 0)
     assert.deepEqual(getDaylightSegments(start, end, 0, lng), [
       { start, end: first.sunset.getTime(), daylight: true },
-      { start: first.sunset.getTime(), end: next.sunrise.getTime(), daylight: false },
-      { start: next.sunrise.getTime(), end: next.sunset.getTime(), daylight: true },
+      { start: first.sunset.getTime(), end: first.sunrise.getTime(), daylight: false },
+      { start: first.sunrise.getTime(), end: next.sunset.getTime(), daylight: true },
       { start: next.sunset.getTime(), end, daylight: false },
     ])
   }

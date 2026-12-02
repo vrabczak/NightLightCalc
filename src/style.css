@@ -128,7 +128,7 @@ h1 { font-size: clamp(29px, 2.45vw, 40px); font-weight: 640; letter-spacing: -.0
 .gauge.moon .gauge-needle { flex-direction: row-reverse; justify-content: flex-end; padding: 0 0 0 7px }
 .gauge.moon .gauge-needle::after { transform: rotate(180deg) }
 .gauge-foot { padding-bottom: 12px; font-size: 10px; color: #777e93 }
-.sky-cards { display: grid; grid-template-rows: 1fr 1fr; min-width: 0; gap: 14px }
+.sky-cards { display: grid; grid-template-rows: auto auto; min-width: 0; gap: 14px }
 .sky-card { display: flex; flex-direction: column; position: relative; isolation: isolate; padding: clamp(17px, 1.45vw, 25px) clamp(17px, 1.55vw, 27px) 0; background: radial-gradient(ellipse at 99% 0,rgba(var(--body-rgb), .065),transparent 58%), #161922 }
 .sky-card.moon { background: radial-gradient(ellipse at 99% 0,rgba(var(--body-rgb), .09),transparent 61%), #171923 }
 .card-heading { display: flex; align-items: center; gap: 9px; z-index: 1 }
@@ -156,8 +156,8 @@ h1 { font-size: clamp(29px, 2.45vw, 40px); font-weight: 640; letter-spacing: -.0
 .card-bottom span { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap }
 .card-bottom svg { color: var(--body-color); opacity: .9 }
 .card-bottom b { font: 500 11px var(--mono); color: #dbdce8 }
-.sun .card-bottom { justify-content: space-between }
-.sun .card-bottom > i { width: 1px; height: 12px; background: #383845 }
+.rise-set { justify-content: space-between }
+.rise-set > i { width: 1px; height: 12px; background: #383845 }
 .illumination-track { margin-inline: auto 1px; height: 4px; width: clamp(40px, 5vw, 86px); overflow: hidden; border-radius: 3px; background: #353244 }
 .illumination-track i { display: block; height: 100%; border-radius: inherit; background: #af96e1 }
 .timeline { margin-top: 18px; padding: 16px 21px 18px; }
@@ -313,8 +313,8 @@ footer .legend-dot { width: 6px; height: 6px }
   .measurements span { font-size: 10px }
   .measurements strong { font-size: clamp(16px,4vw,23px) }
   .card-bottom { min-height: 34px; font-size: 9px }
-  .sun .card-bottom { justify-content: flex-start; flex-wrap: wrap; gap: 0 6px; padding-block: 4px }
-  .sun .card-bottom > i { display: none }
+  .rise-set { justify-content: flex-start; flex-wrap: wrap; gap: 0 6px; padding-block: 4px }
+  .rise-set > i { display: none }
   .card-bottom svg { width: 12px }
   .card-bottom b { font-size: 9px }
   .illumination-track { min-width: 12px; width: 26px }

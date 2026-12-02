@@ -1,10 +1,8 @@
-import SunCalc from 'suncalc'
+import * as SunCalc from 'suncalc'
 import { getDayEvents, type DayEvents } from './astronomy'
+import { isSunUp } from './horizon'
 
 const DAY_MS = 86_400_000
-// Horizon altitudes used by SunCalc for sunrise/sunset and moonrise/moonset.
-const SUN_HORIZON = -0.833 * Math.PI / 180
-const MOON_HORIZON = 0.133 * Math.PI / 180
 
 export interface MoonlightPeriod {
   /** Percentage of the night covered by moonlight, weighted by illuminated fraction. */
@@ -29,7 +27,10 @@ function moonAboveHorizon(start: number, end: number, events: DayEvents, latitud
   if (rise !== undefined && set !== undefined && set < rise) return [[start, set], [rise, end]]
   if (rise === undefined && set === undefined) {
     const noon = new Date((start + end) / 2)
-    if (SunCalc.getMoonPosition(noon, latitude, longitude).altitude < MOON_HORIZON) return []
+    // Upper-limb crossing criterion from SunCalc's getMoonTimes().
+    const moon = SunCalc.getMoonPosition(noon, latitude, longitude)
+    const semidiameter = 0.2725 * Math.asin(6378.14 / moon.distance) * 180 / Math.PI
+    if (moon.altitude + semidiameter + 0.09 < 0) return []
   }
   return [[rise ?? start, set ?? end]]
 }
@@ -62,7 +63,7 @@ function getMoonlightDay(date: Date, latitude: number, longitude: number): Moonl
   const sunrise = events.sunrise?.getTime()
   const sunset = events.sunset?.getTime()
   if (sunrise === undefined && sunset === undefined) {
-    const polarNight = SunCalc.getPosition(new Date(noon), latitude, longitude).altitude < SUN_HORIZON
+    const polarNight = !isSunUp(noon, latitude, longitude)
     return {
       date, polarNight,
       morning: polarNight ? scorePeriod(start, noon, visible) : null,

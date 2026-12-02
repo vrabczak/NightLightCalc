@@ -20,9 +20,9 @@ npm run preview
 
 Adresu místního serveru vypíše Vite. Pro nasazení zkopírujte obsah adresáře `dist` na statický web s HTTPS.
 
-Příkaz `npm test` v Node.js 22.6 nebo novějším ověří výpočet a formátování osvětlenosti. Referenční testy používají úhly odvozené z programu USNO a samostatně počítají očekávanou osvětlenost v luxech. Ověřují také zobrazení slabého měsíčního svitu a přechod přes 1 lx během soumraku v Praze. [USNO Circular 171, výpočet ve FORTRANu](https://archive.org/details/DTIC_ADA182110/page/n22/mode/1up)
+Příkaz `npm test` v Node.js 22.6 nebo novějším ověří výpočet a formátování osvětlenosti. Referenční testy dosazují do vzorců USNO také polohy z nezávislých efemerid JPL Horizons. Kontrolují slabý měsíční svit, přechod přes 1 lx během soumraku v Praze a odchylku od příkladů původního programu. [JPL Horizons](https://ssd.jpl.nasa.gov/horizons/) · [USNO Circular 171, výpočet ve FORTRANu](https://archive.org/details/DTIC_ADA182110/page/n22/mode/1up)
 
-Příkaz `npm run test:browser` vyžaduje nainstalovaný Google Chrome. Ověří v mapě, tabulce i grafu soumrak z obrázku 3. Při jasné obloze má aplikace zobrazit celkem **60 mlx**, po přepnutí na **OVC** podle odhadu pro průměrně hustou oblačnost **20 mlx**. [USNO Circular 171, obrázek 3](https://archive.org/details/DTIC_ADA182110/page/n14/mode/1up)
+Příkaz `npm run test:browser` vyžaduje nainstalovaný Google Chrome. Pro místo a čas z obrázku 3 ověří v mapě, tabulce i grafu **61 mlx** při jasné obloze a **20 mlx** při oblačnosti OVC. Původní program pro jasnou oblohu uváděl 60,0 mlx, po dosazení poloh ze SunCalcu vychází 60,54 mlx. [USNO Circular 171, obrázek 3](https://archive.org/details/DTIC_ADA182110/page/n14/mode/1up)
 
 ## Nasazení na GitHub Pages
 
@@ -48,7 +48,7 @@ Každý push větve nebo tagu spustí testy a produkční sestavení. Po úspěc
 
 ## Výpočet osvětlenosti
 
-Výpočet předpokládá vodorovnou plochu u hladiny moře s otevřeným výhledem na celou oblohu. Pro Slunce a Měsíc používá model USNO pro jasnou oblohu. Ten zahrnuje přímé světlo i rozptyl v atmosféře, takže příspěvek tělesa klesá i po jeho západu. Pro Měsíc zohledňuje také fázi a vzdálenost. Hluboko pod obzorem jsou velmi malé hodnoty extrapolací modelu. [Janiczek a DeYoung, USNO Circular 171, příloha B](https://archive.org/details/DTIC_ADA182110/page/129/mode/1up)
+Výpočet předpokládá vodorovnou plochu u hladiny moře s otevřeným výhledem na celou oblohu. Mapa, tabulka a graf používají pro polohy Slunce a Měsíce, měsíční fázi a vzdálenost knihovnu SunCalc 2.1.4. Ze stejných poloh se počítá osvětlenost podle USNO Circular 171. Výpočet převádí zdánlivé výšky ze SunCalcu na geometrické a uplatňuje korekci atmosférické refrakce podle USNO. Pro měsíční svit používá původní vztah pro úhlovou vzdálenost Měsíce od Slunce a vzdálenostní faktor USNO. Model zahrnuje přímé i rozptýlené světlo. Při poklesu Slunce pod −12° už je jeho příspěvek extrapolací. [SunCalc](https://github.com/mourner/suncalc/releases/tag/v2.0.0) · [USNO Circular 171, příloha B](https://archive.org/details/DTIC_ADA182110/page/131/mode/1up)
 
 Noční pozadí při jasné obloze má v programu USNO celkem 0,50 mlx. Z toho aplikace připisuje 0,14 mlx přímému světlu hvězd podle Boumova průměrného odhadu a zbývajících 0,36 mlx vykazuje samostatně. [P. J. Bouma, Natural Illumination and Visibility at Night, s. 297](https://pearl-hifi.com/06_Lit_Archive/02_PEARL_Arch/Vol_16/Sec_53/Philips_Tech_Review/PTechReview-05-1940-296.pdf#page=2)
 
@@ -61,6 +61,17 @@ Kód METAR udává podíl oblohy pokrytý oblaky. K odhadu jejich vlivu aplikace
 | SCT | 3–4 | 70,8 % |
 | BKN | 5–7 | 50 % |
 | OVC | 8 | 33,3 % |
+
+### Srovnání původního a nového výpočtu
+
+V Praze (50,0755° N, 14,4378° E) byly obě verze porovnány po minutách po celý prosinec 2026 při jasné obloze a vypnuté městské záři. Z celkových 44 640 minut připadlo 22 079 na astronomickou noc (Slunce pod −18° podle původního výpočtu). V 95 % těchto nočních minut se celková osvětlenost lišila nejvýše o 0,74 mlx, největší rozdíl byl 1,28 mlx. Za soumraku a svítání (Slunce mezi −18° a 0°) byl medián absolutního rozdílu 2,05 % vůči původní hodnotě. Obě verze překročily hranici 5 mlx celkem 55krát v obou směrech dohromady. Odpovídající časy se v minutovém kroku lišily nejvýše o tři minuty.
+
+| Terénní kontrola při kulminaci Měsíce (UTC) | Naměřeno | Původní výpočet | Nový výpočet |
+| --- | ---: | ---: | ---: |
+| Leticia, Kolumbie, 12. 8. 2022 04:59 | 254,8 mlx | 249,4 mlx | 248,6 mlx |
+| Oregon, USA, 2. 8. 2023 09:01 | 66,2 mlx | 72,0 mlx | 71,5 mlx |
+
+Pro dalších 334 minut převážně jasné noci ze 4. na 5. srpna 2023 v Oregonu činila průměrná absolutní odchylka od měření po zaokrouhlení 6,67 mlx u obou verzí. [Poon a kol., metodika a obrázek 4](https://doi.org/10.1111/2041-210X.14299) · [Minutová měření autorů](https://github.com/Crampton-Lab/MoonShine/tree/main/MEE%20raw%20data)
 
 ### Světelná záře měst
 

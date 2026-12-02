@@ -1,6 +1,6 @@
-import { getMoonElevation } from './astronomy'
+import { getSky } from './astronomy'
 import { bindChartProbe, minute, shortDate, stamp } from './chart-time'
-import { getIlluminance, type CloudCover } from './illuminance'
+import type { CloudCover } from './illuminance'
 import { lightingControls, formatIlluminance, skyglowNote, skyglowMissing, type SkyglowReading } from './illuminance-display'
 import { getObservationNight, type ObservationNight } from './observation-night'
 import { angle, utcTime } from './sky-panels'
@@ -11,8 +11,8 @@ const day = 24 * 60 * minute
 type LightRange = 'detail' | 'full'
 
 function readingAt(time: number, lat: number, lng: number, cloudCover: CloudCover, skyglowMlx?: number) {
-  const date = new Date(time)
-  return { total: getIlluminance(date, lat, lng, cloudCover, skyglowMlx).total, elevation: getMoonElevation(date, lat, lng) }
+  const sky = getSky(new Date(time), lat, lng, cloudCover, skyglowMlx)
+  return { total: sky.illuminance.total, elevation: sky.moon.elevation }
 }
 type Reading = ReturnType<typeof readingAt>
 
