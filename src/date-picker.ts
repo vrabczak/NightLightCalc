@@ -20,13 +20,13 @@ function moveMonth(date: Date, count: number) {
   return next
 }
 
-export function createDatePicker(button: HTMLButtonElement, initial: Date, change: (start: Date) => void) {
+export function createDatePicker(button: HTMLButtonElement, getSelection: () => Date, change: (selection: Date) => void) {
   const dialog = document.createElement('dialog')
   dialog.className = 'date-picker'
-  dialog.setAttribute('aria-label', 'Začátek intervalu')
+  dialog.setAttribute('aria-labelledby', 'date-picker-heading')
   dialog.innerHTML = `
     <form class="date-picker-form">
-      <h2>Začátek intervalu</h2>
+      <h2 id="date-picker-heading">Datum a čas pozorování</h2>
       <div class="date-picker-month">
         <button type="button" class="date-picker-nav" data-move="-1" aria-label="Předchozí měsíc">
           <svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="m12 5-5 5 5 5"/></svg>
@@ -49,9 +49,8 @@ export function createDatePicker(button: HTMLButtonElement, initial: Date, chang
   const monthTitle = dialog.querySelector<HTMLElement>('.date-picker-title')!
   const days = dialog.querySelector<HTMLElement>('.date-picker-days')!
   const time = dialog.querySelector<HTMLInputElement>('input')!
-  let start = new Date(initial)
-  let picked = new Date(start)
-  let focusDate = new Date(start)
+  let picked: Date
+  let focusDate: Date
   button.setAttribute('aria-haspopup', 'dialog')
   button.setAttribute('aria-expanded', 'false')
 
@@ -99,16 +98,12 @@ export function createDatePicker(button: HTMLButtonElement, initial: Date, chang
     dialog.style.top = Math.max(minY, Math.min(top, maxY)) + 'px'
   }
 
-  function reset() {
-    picked = new Date(start)
-    focusDate = new Date(start)
-    time.value = utcTime(start)
-    draw()
-  }
-
   button.addEventListener('click', () => {
     if (dialog.open) return
-    reset()
+    picked = getSelection()
+    focusDate = new Date(picked)
+    time.value = utcTime(picked)
+    draw()
     dialog.showModal()
     button.setAttribute('aria-expanded', 'true')
     position()
@@ -165,16 +160,7 @@ export function createDatePicker(button: HTMLButtonElement, initial: Date, chang
     const [hour, minute] = time.value.split(':').map(Number)
     const result = new Date(picked)
     result.setUTCHours(hour, minute, 0, 0)
-    start = new Date(result)
     dialog.close()
     change(result)
   })
-
-  return {
-    setDate(date: Date) {
-      if (date.getTime() === start.getTime()) return
-      start = new Date(date)
-      if (dialog.open) reset()
-    },
-  }
 }

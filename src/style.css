@@ -176,20 +176,24 @@ h1 { font-size: clamp(29px, 2.45vw, 40px); font-weight: 640; letter-spacing: -.0
 .selected-time time { font: 400 clamp(30px, 2.55vw, 42px)/1.2 var(--mono); letter-spacing: -.085em }
 .selected-time b { font-size: 10px; font-weight: 550; color: #bba9df }
 .selected-time > span { display: block; margin-top: 4px; color: #9b9fb2; font-size: 11.5px }
-.slider-cell { flex: 1; min-width: 0 }
+.slider-cell { flex: 1; min-width: 0; --rail-inset: 7px }
+.daylight-band { display: flex; margin: 0 var(--rail-inset) 3px; overflow: hidden; border-radius: 4px }
+.daylight-band span { text-align: center; overflow: hidden; font-size: 10px; font-weight: 600; line-height: 16px; white-space: nowrap }
+.daylight-band .daylight { background: #70512b; color: #ffdfa3 }
+.daylight-band .night { background: #343351; color: #d3cff6 }
 .slider-rail { position: relative; height: 17px }
-.ruler-lines { position: absolute; inset: 0 8px 8px; background: repeating-linear-gradient(90deg, #575668 0 1px, transparent 1px calc(100% / 48)); opacity: .72 }
+.ruler-lines { position: absolute; inset: 0 var(--rail-inset) 8px; background: repeating-linear-gradient(90deg, #575668 0 1px, transparent 1px calc(100% / var(--span-hours))); opacity: .72 }
 #time-slider { position: absolute; inset: 0; width: 100%; height: 17px; margin: 0; cursor: pointer; appearance: none; background: transparent }
 #time-slider::-webkit-slider-runnable-track { height: 4px; border-radius: 3px; background: linear-gradient(90deg, #a48cd9 var(--progress), #3b394d var(--progress)) }
 #time-slider::-moz-range-track { height: 4px; border-radius: 3px; background: #3b394d }
 #time-slider::-moz-range-progress { height: 4px; background: #a48cd9 }
 #time-slider::-webkit-slider-thumb { appearance: none; width: 14px; height: 14px; border-radius: 50%; margin-top: -5px; background: #d1bbff; border: 3px solid #9c7cdf; box-shadow: 0 0 0 4px #a48bd31a }
 #time-slider::-moz-range-thumb { width: 9px; height: 9px; border-radius: 50%; background: #d1bbff; border: 3px solid #9c7cdf }
-.hour-labels { position: relative; height: 16px; margin-top: 2px; margin-inline: 7px }
+.hour-labels { position: relative; height: 16px; margin-top: 2px; margin-inline: var(--rail-inset) }
 .hour-labels span { position: absolute; transform: translateX(-50%); font: 10px var(--mono); color: #a2a3b8 }
 .hour-labels span:first-child { transform: none; margin-left: -6px }
 .hour-labels span:last-child { transform: translateX(-100%); margin-left: 6px }
-.day-labels { display: flex; margin-top: 2px; overflow: hidden }
+.day-labels { display: flex; margin: 2px var(--rail-inset) 0; overflow: hidden }
 .day-labels span { color: #9293a8; font-size: 10px; text-align: center; line-height: 15px; border-inline-start: 1px solid #383a49 }
 .day-labels span:first-child { border: 0 }
 footer { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 14px 2px 0; color: #777b90; font-size: 10.5px }
@@ -329,7 +333,8 @@ footer .legend-dot { width: 6px; height: 6px }
   .playback > i { margin-inline: 3px }
   .playback .step, .playback .play { width: 33px; height: 33px }
   .now { height: 33px }
-  .slider-cell { grid-area: slider }
+  .slider-cell { grid-area: slider; --rail-inset: 9px }
+  .daylight-band { margin-block: 4px -2px }
   .slider-rail, #time-slider { height: 28px }
   .ruler-lines { inset-block: 6px 14px }
   #time-slider::-webkit-slider-thumb { width: 18px; height: 18px; margin-top: -7px }

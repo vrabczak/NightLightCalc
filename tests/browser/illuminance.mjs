@@ -19,13 +19,6 @@ async function assertVisibleText(locator, expected) {
   assert.equal(await locator.innerText(), expected, locator.toString())
 }
 
-async function selectIntervalMidpoint(page) {
-  await page.locator('#time-slider').evaluate(slider => {
-    slider.value = '1440'
-    slider.dispatchEvent(new Event('input', { bubbles: true }))
-  })
-}
-
 async function openTestPage(t, contextOptions = {}) {
   const server = await createServer({ server: { host: '127.0.0.1', port: 0, hmr: false } })
   let browser
@@ -47,19 +40,61 @@ async function openTestPage(t, contextOptions = {}) {
   return { page, origin }
 }
 
+test('timeline spans UTC midnight to the following noon with the current minute selected on load', { timeout: 60_000 }, async t => {
+  const { page, origin } = await openTestPage(t, { timezoneId: 'Europe/Prague' })
+  await page.clock.setFixedTime(new Date('2026-12-31T23:47:52Z'))
+  await page.goto(origin)
+  const slider = page.locator('#time-slider')
+  const hour = page.locator('#selected-hour')
+  const date = page.locator('#selected-date')
+  await assertVisibleText(hour, '23:47')
+  await assertVisibleText(date, '31. prosince 2026')
+  assert.equal(await slider.inputValue(), String(23 * 60 + 47))
+
+  await slider.press('Home')
+  await assertVisibleText(hour, '00:00')
+  await assertVisibleText(date, '31. prosince 2026')
+  assert.equal(await page.locator('#prev').isDisabled(), true)
+  await slider.press('End')
+  await assertVisibleText(hour, '12:00')
+  await assertVisibleText(date, '1. ledna 2027')
+  assert.equal(await page.locator('#next').isDisabled(), true)
+
+  await page.locator('#pick-date').click()
+  const dialog = page.getByRole('dialog')
+  await dialog.locator('[data-day="2026-12-30"]').click()
+  await dialog.locator('input[type="time"]').fill('09:26')
+  await dialog.getByRole('button', { name: 'Použít' }).click()
+  await assertVisibleText(hour, '09:26')
+  await assertVisibleText(date, '30. prosince 2026')
+  assert.equal(await slider.inputValue(), String(9 * 60 + 26))
+  await slider.press('End')
+  await assertVisibleText(hour, '12:00')
+  await assertVisibleText(date, '31. prosince 2026')
+  await page.getByRole('button', { name: 'Nyní' }).click()
+  await assertVisibleText(hour, '23:47')
+  assert.equal(await slider.inputValue(), String(23 * 60 + 47))
+})
+
 test('map, table and chart show the USNO Figure 3 illuminance in millilux', { timeout: 60_000 }, async t => {
   const { page, origin } = await openTestPage(t, {
     geolocation: { latitude: 58, longitude: -4 },
     permissions: ['geolocation'],
   })
-  // The graph uses the middle of the 48-hour interval to choose its night.
-  await page.clock.setFixedTime(new Date('1987-05-10T22:15:00Z'))
+  await page.clock.setFixedTime(new Date('1987-05-11T22:15:00Z'))
   await page.goto(origin)
+  const firstDaylight = page.locator('#daylight-band > .daylight').first()
+  await firstDaylight.waitFor({ state: 'visible' })
+  const pragueDaylight = await firstDaylight.getAttribute('title')
   assert.equal(await page.getByRole('button', { name: 'Vrátit mapu na Prahu' }).count(), 0)
   await page.locator('.map-tools').getByRole('button', { name: 'Moje poloha' }).click()
   await page.getByText('Vybrané místo', { exact: true }).waitFor()
   assert.equal(await page.locator('#coordinates').textContent(), '58.0000° N, 4.0000° W')
-  await selectIntervalMidpoint(page)
+  const localDaylight = await firstDaylight.getAttribute('title')
+  assert.notEqual(localDaylight, pragueDaylight)
+  assert.deepEqual(localDaylight.match(/\d{2}:\d{2}/g), [
+    await page.locator('#rise').innerText(), await page.locator('#set').innerText(),
+  ])
   const map = page.locator('.map-light')
   await map.locator('summary').click()
   const table = page.locator('.dt-light')
@@ -96,9 +131,8 @@ test('one opt-in atlas request updates the map, table and graph together', { tim
     requests++
     return route.fulfill({ contentType: 'application/gzip', headers: { 'Access-Control-Allow-Origin': '*' }, body: gzipSync(tile) })
   })
-  await page.clock.setFixedTime(new Date('2026-12-08T23:00:00Z'))
+  await page.clock.setFixedTime(new Date('2026-12-09T23:00:00Z'))
   await page.goto(origin)
-  await selectIntervalMidpoint(page)
 
   const map = page.getByRole('tabpanel', { name: 'Mapa' })
   const table = page.getByRole('tabpanel', { name: 'Tabulka' })

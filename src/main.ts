@@ -12,20 +12,23 @@ import { getLorenzLpi, isLorenzCoverage } from './lorenz-atlas'
 import { createObservationChart } from './observation-chart'
 import { createMoonlightCalendar } from './moonlight-calendar'
 import { createDatePicker } from './date-picker'
+import { getDaylightSegments } from './timeline-daylight'
 import { icon } from './icons'
 import { elevationGauge, skyCard, updateSkyPanels, utcTime } from './sky-panels'
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T
 const prague = { lat: 50.0755, lng: 14.4378 }
-const spanMinutes = 48 * 60
+const spanHours = 36
+const spanMinutes = spanHours * 60
 const minute = 60_000
 const midnightUTC = (date: Date) => new Date(date).setUTCHours(0, 0, 0, 0)
 const formatDate = (options: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat('cs-CZ', { ...options, timeZone: 'UTC' })
 const longDate = formatDate({day:'numeric', month:'long', year:'numeric'})
 const shortDate = formatDate({weekday:'short', day:'numeric', month:'numeric'})
 const compactDate = formatDate({day:'numeric', month:'numeric', year:'numeric'})
-let start = new Date().setUTCSeconds(0, 0)
-let offset = 0
+const openedAt = new Date()
+let start = midnightUTC(openedAt)
+let offset = openedAt.getUTCHours() * 60 + openedAt.getUTCMinutes()
 let point: MapPoint = { ...prague }
 let cloudCover: CloudCover = 'SKC'
 let skyglow: SkyglowReading = { status: 'off' }
@@ -52,7 +55,7 @@ $('app').innerHTML = `
     <div class="overview-heading"><div><h1>Slunce a Měsíc</h1>
       <div class="location-line">${icon('pin', 15)}<span id="place"></span><i></i><span class="coordinates" id="coordinates"></span></div>
     </div><div id="interval-control" class="interval-control"><span>Začátek intervalu <b>UTC</b></span>
-      <button id="pick-date" type="button" aria-label="Vybrat datum a čas začátku intervalu v UTC">${icon('calendar', 17)}<span id="start-day"></span><span id="compact-day"></span><i></i><span id="start-hour"></span>${icon('chevron', 14)}</button>
+      <button id="pick-date" type="button" aria-label="Vybrat datum a čas pozorování v UTC">${icon('calendar', 17)}<span id="start-day"></span><span id="compact-day"></span><i></i><span id="start-hour"></span>${icon('chevron', 14)}</button>
     </div></div>
     <div class="observation-scroll" id="observation-scroll">
     <section id="map-panel" class="map-layout" role="tabpanel" aria-labelledby="map-tab">
@@ -78,15 +81,16 @@ $('app').innerHTML = `
     <section id="calendar-panel" role="tabpanel" aria-labelledby="calendar-tab" hidden></section>
     <footer><span>${icon('globe', 14)} Všechny časy jsou uvedeny v UTC.</span><span id="body-key"><i class="legend-dot sun-dot"></i>Slunce<i class="legend-dot moon-dot"></i>Měsíc</span></footer>
     </div>
-    <section id="timeline" class="timeline" aria-labelledby="timeline-title">
-      <div class="timeline-top"><h2 id="timeline-title">${icon('clock', 20)}Časová osa <span class="range-badge">48 h</span></h2>
+    <section id="timeline" class="timeline" aria-labelledby="timeline-title" style="--span-hours:${spanHours}">
+      <div class="timeline-top"><h2 id="timeline-title">${icon('clock', 20)}Časová osa <span class="range-badge">${spanHours} h</span></h2>
         <div class="playback"><button id="prev" class="step" title="O hodinu zpět" aria-label="O hodinu zpět">${icon('prev', 15)}</button>
         <button id="play" class="play" aria-label="Přehrát časovou osu" title="Přehrát časovou osu">${icon('play', 15)}</button>
         <button id="next" class="step" title="O hodinu vpřed" aria-label="O hodinu vpřed">${icon('next', 15)}</button><i></i>
         <button id="now" class="now" title="Nastavit aktuální čas">${icon('now', 15)}Nyní</button></div>
       </div>
       <div class="timeline-bottom"><div class="selected-time"><div><time id="selected-hour"></time><b>UTC</b></div><span id="selected-date"></span></div>
-        <div class="slider-cell"><div class="slider-rail"><div class="ruler-lines"></div><input id="time-slider" type="range" min="0" max="${spanMinutes}" step="1" value="${offset}" aria-label="Čas na 48hodinové ose v UTC"></div>
+        <div class="slider-cell"><div id="daylight-band" class="daylight-band" role="img"></div>
+          <div class="slider-rail"><div class="ruler-lines"></div><input id="time-slider" type="range" min="0" max="${spanMinutes}" step="1" value="${offset}" aria-label="Čas na ${spanHours}hodinové ose v UTC"></div>
           <div id="hour-labels" class="hour-labels"></div><div id="day-labels" class="day-labels"></div>
         </div>
       </div>
@@ -106,19 +110,37 @@ const renderCalendar = createMoonlightCalendar($('calendar-panel'))
 const map = createSkyMap($('map'), point, next => {
   if (next.lat === point.lat && next.lng === point.lng) return
   point = next
+  renderDaylightBand()
   if (skyglow.status === 'off') render()
   else refreshSkyglow(true)
 })
-const picker = createDatePicker($<HTMLButtonElement>('pick-date'), new Date(start), value => {
-  stopPlayback()
-  start = value.getTime()
-  offset = 0
+createDatePicker($<HTMLButtonElement>('pick-date'), () => new Date(start + offset * minute), value => {
+  start = midnightUTC(value)
   renderTimelineLabels()
-  render()
+  setOffset(value.getUTCHours() * 60 + value.getUTCMinutes())
 })
 
 function coordinates() {
   return `${Math.abs(point.lat).toFixed(4)}° ${point.lat < 0 ? 'S' : 'N'}<span class="coord-comma">,</span> ${Math.abs(point.lng).toFixed(4)}° ${point.lng < 0 ? 'W' : 'E'}`
+}
+
+function renderDaylightBand() {
+  const end = start + spanMinutes * minute
+  const segments = getDaylightSegments(start, end, point.lat, point.lng)
+  const band = $('daylight-band')
+  const ranges = segments.map(segment => {
+    const from = new Date(segment.start)
+    const to = new Date(segment.end)
+    const label = segment.daylight ? 'Den' : 'Noc'
+    const part = document.createElement('span')
+    part.className = segment.daylight ? 'daylight' : 'night'
+    part.style.width = (segment.end - segment.start) / (end - start) * 100 + '%'
+    part.textContent = label
+    part.title = `${label} · ${shortDate.format(from)} ${utcTime(from)} – ${shortDate.format(to)} ${utcTime(to)} UTC`
+    return part
+  })
+  band.replaceChildren(...ranges)
+  band.setAttribute('aria-label', ranges.map(part => part.title).join('. '))
 }
 
 function renderTimelineLabels() {
@@ -126,19 +148,20 @@ function renderTimelineLabels() {
   $('start-day').textContent = longDate.format(first)
   $('compact-day').textContent = compactDate.format(first)
   $('start-hour').textContent = utcTime(first)
-  const labels = Array.from({length: 9}, (_, index) => {
-    const time = new Date(start + index * 6 * 60 * minute)
-    return `<span style="left:${index * 12.5}%">${utcTime(time)}</span>`
-  })
+  const labels = []
+  for (let hour = 0; hour <= spanHours; hour += 6) {
+    const time = new Date(start + hour * 60 * minute)
+    labels.push(`<span style="left:${hour / spanHours * 100}%">${utcTime(time)}</span>`)
+  }
   $('hour-labels').innerHTML = labels.join('')
   const days = []
-  for (let day = midnightUTC(first); day < start + spanMinutes * minute; day += 24 * 60 * minute) {
-    const from = Math.max(day, start)
+  for (let day = start; day < start + spanMinutes * minute; day += 24 * 60 * minute) {
     const to = Math.min(day + 24 * 60 * minute, start + spanMinutes * minute)
-    const pc = (to - from) / (spanMinutes * minute) * 100
-    days.push(`<span style="width:${pc}%">${pc >= 9 ? shortDate.format(new Date(day)) : ''}</span>`)
+    const pc = (to - day) / (spanMinutes * minute) * 100
+    days.push(`<span style="width:${pc}%">${shortDate.format(day)}</span>`)
   }
   $('day-labels').innerHTML = days.join('')
+  renderDaylightBand()
 }
 
 function render() {
@@ -333,12 +356,12 @@ $('next').onclick = () => setOffset(offset + 60)
 $<HTMLInputElement>('time-slider').oninput = event => setOffset(Number((event.target as HTMLInputElement).value))
 $('now').onclick = () => {
   const now = new Date()
-  if (now.getTime() < start || now.getTime() > start + spanMinutes * minute) {
+  const nowMinute = now.setUTCSeconds(0, 0)
+  if (nowMinute < start || nowMinute > start + spanMinutes * minute) {
     start = midnightUTC(now)
-    picker.setDate(new Date(start))
     renderTimelineLabels()
   }
-  setOffset(Math.floor((now.getTime() - start) / minute))
+  setOffset((nowMinute - start) / minute)
 }
 function updateNetwork() {
   $('network').classList.toggle('offline', !navigator.onLine)
