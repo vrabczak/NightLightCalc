@@ -1,22 +1,42 @@
-import type { CloudCover, Illuminance } from './illuminance'
+import type { CloudCover, Illuminance, IlluminanceModel } from './illuminance'
+import { defaultCloudLayer } from './cloud-skyglow.ts'
 import { LORENZ_ATLAS_YEAR } from './lorenz-atlas.ts'
 
 const cloudCoverRanges = { SKC: '0', FEW: '1–2', SCT: '3–4', BKN: '5–7', OVC: '8' } satisfies Record<CloudCover, string>
 
-export const lightingControls = `<div class="lighting-controls"><label class="cloud-control"><span>Oblačnost</span>
+export const lightingControls = `<div class="lighting-controls"><label class="model-control"><span>Model</span>
+  <select title="Pesimistický model používá za jasna pevné pozadí 0,50 mlx. Optimistický model vyžaduje připojení, počítá světlo hvězd a oblohy podle místa a času a přičítá záři měst včetně odrazu od oblaků.">
+    <option value="pessimistic">pesimistický</option>
+    <option value="optimistic">optimistický</option>
+  </select>
+</label><label class="cloud-control"><span>Oblačnost</span>
   <select>${Object.entries(cloudCoverRanges).map(([code, oktas]) =>
     `<option value="${code}">${code} (${oktas}/8)</option>`).join('')}</select>
-</label><label class="skyglow-control" title="Přičíst odhad umělé světelné záře podle atlasu Davida Lorenze (${LORENZ_ATLAS_YEAR})">
-  <input type="checkbox" aria-label="Započítat světelnou záři měst">Záře měst
 </label></div>`
 
 export type SkyglowReading =
   | { status: 'off' | 'loading' | 'outside' | 'error'; millilux?: undefined }
   | { status: 'ready'; millilux: number }
 
+export function selectedModel(reading: SkyglowReading): IlluminanceModel {
+  return reading.status === 'off' ? 'pessimistic' : 'optimistic'
+}
+
 export const skyglowNote = `<div class="skyglow-note" hidden>
+  <div class="lighting-controls cloud-layer" hidden>
+    <label title="Výška základny oblačnosti ve stopách nad zemí"><span>Základna</span>
+      <input type="number" inputmode="numeric" min="1" required value="${defaultCloudLayer.baseFt}"> ft AGL
+    </label>
+    <label title="Poloha vůči městu ve studii pro Žilinu. Za městem znamená jeden průměr města od okraje."><span>Scénář</span>
+      <select>
+        <option value="center">centrum města</option>
+        <option value="edge">okraj města</option>
+        <option value="outside">za městem</option>
+      </select>
+    </label>
+  </div>
   <span role="status"></span> <button type="button" class="skyglow-retry" hidden>Zkusit znovu</button>
-  <a href="https://djlorenz.github.io/astronomy/lp/" target="_blank" rel="noopener noreferrer">Atlas Davida Lorenze (${LORENZ_ATLAS_YEAR})</a>
+  <a class="atlas-link" href="https://djlorenz.github.io/astronomy/lp/" target="_blank" rel="noopener noreferrer">Atlas Davida Lorenze (${LORENZ_ATLAS_YEAR})</a>
 </div>`
 
 export function skyglowMissing(reading: SkyglowReading) {

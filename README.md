@@ -33,10 +33,11 @@ Každý push větve nebo tagu spustí testy a produkční sestavení. Po úspěc
 ## Ovládání
 
 - Posunutím mapy nebo kliknutím vyberete místo pod středovým zaměřovačem. Tlačítko **Moje poloha** u ovládání přiblížení přesune mapu na polohu zařízení.
-- Vpravo nahoře můžete přepínat mezi tmavou mapou a standardním podkladem OpenStreetMap. Přes kterýkoli podklad lze zapnout poloprůhledný **Lorenzův atlas 2025**. Barvy ukazují modelovaný jas umělé záře v zenitu. Přičtení záře do výsledku ovládá samostatná volba **Záře měst**. [Barevná stupnice atlasu](https://djlorenz.github.io/astronomy/lp/colors.html)
+- Vpravo nahoře můžete přepínat mezi tmavou mapou a standardním podkladem OpenStreetMap. Přes kterýkoli podklad lze zapnout poloprůhledný **Lorenzův atlas 2025**. Barvy ukazují modelovaný jas umělé záře v zenitu. Zobrazení atlasu nemění výpočet osvětlenosti. [Barevná stupnice atlasu](https://djlorenz.github.io/astronomy/lp/colors.html)
 - U zaměřovače je celková osvětlenost. Kliknutím na hodnotu rozbalíte příspěvky Slunce, Měsíce, hvězd a ostatního pozadí oblohy. Mapa, tabulka i graf zobrazují slabé světlo v mililuxech (mlx) a od 1 000 mlx přepnou na luxy (lx).
 - Oblačnost zvolíte uprostřed horního okraje mapy nebo v záložkách **Tabulka** a **Graf**. Všechny tři výběry sdílejí jedno nastavení pro celý zobrazený interval. Výchozí volba **SKC** znamená jasnou oblohu.
-- Volba **Záře měst** vlevo nahoře na mapě přičte odhad světla z měst rozptýleného oblohou. Po otevření aplikace je vypnutá. Stejnou volbu najdete v tabulce i grafu a všechny tři se přepínají společně.
+- V nabídce **Model** vlevo nahoře na mapě vyberete způsob výpočtu osvětlenosti. Výchozí **pesimistický** model používá pevné noční pozadí a vynechává záři měst. **Optimistický** model počítá světlo hvězd a ostatní pozadí oblohy podle místa, data a času UTC a přičítá odhad záře měst. Je dostupný jen online. Volba je společná pro mapu, tabulku i graf.
+- V **optimistickém** modelu při FEW, SCT, BKN nebo OVC nastavíte **Základnu** oblačnosti ve stopách nad zemí (výchozí **2 000 ft AGL**) a **Scénář** pro odraz světla okolních sídel. Výchozí scénář je **za městem**. Výšku potvrďte klávesou Enter nebo opuštěním pole. Nastavení platí pro celou noc ve všech třech pohledech.
 - Symboly obíhají kolem zaměřovače podle azimutu měřeného od geografického severu po směru hodinových ručiček. Postranní stupnice ukazují elevaci vůči obzoru. Kliknutím na pásmo **Rozbřesk a soumrak** zobrazíte časy pro vybraný den.
 - Osvětlená část měsíčního symbolu ukazuje fázi ve zvoleném čase. Při poklesu tělesa pod obzor jeho symbol ztmavne.
 - Časová osa začíná v 00:00 UTC vybraného dne a končí ve 12:00 UTC následujícího dne. Zlatý pruh označuje den od východu do západu Slunce ve vybraném místě, fialový označuje noc. Po otevření je jezdec na aktuální minutě. Kliknutím na **Začátek intervalu** zvolíte datum a čas pozorování. Posuvník mění čas po minutách, šipky po hodinách. Tlačítko **Nyní** vrátí jezdec na aktuální čas.
@@ -50,7 +51,29 @@ Každý push větve nebo tagu spustí testy a produkční sestavení. Po úspěc
 
 Výpočet předpokládá vodorovnou plochu u hladiny moře s otevřeným výhledem na celou oblohu. Mapa, tabulka a graf používají pro polohy Slunce a Měsíce, měsíční fázi a vzdálenost knihovnu SunCalc 2.1.4. Ze stejných poloh se počítá osvětlenost podle USNO Circular 171. Výpočet převádí zdánlivé výšky ze SunCalcu na geometrické a uplatňuje korekci atmosférické refrakce podle USNO. Pro měsíční svit používá původní vztah pro úhlovou vzdálenost Měsíce od Slunce a vzdálenostní faktor USNO. Model zahrnuje přímé i rozptýlené světlo. Při poklesu Slunce pod −12° už je jeho příspěvek extrapolací. [SunCalc](https://github.com/mourner/suncalc/releases/tag/v2.0.0) · [USNO Circular 171, příloha B](https://archive.org/details/DTIC_ADA182110/page/131/mode/1up)
 
-Noční pozadí při jasné obloze má v programu USNO celkem 0,50 mlx. Z toho aplikace připisuje 0,14 mlx přímému světlu hvězd podle Boumova průměrného odhadu a zbývajících 0,36 mlx vykazuje samostatně. [P. J. Bouma, Natural Illumination and Visibility at Night, s. 297](https://pearl-hifi.com/06_Lit_Archive/02_PEARL_Arch/Vol_16/Sec_53/Philips_Tech_Review/PTechReview-05-1940-296.pdf#page=2)
+### Přirozené pozadí oblohy
+
+**Pesimistický model** přebírá z programu USNO noční pozadí 0,50 mlx za jasna. Hvězdám připisuje 0,14 mlx podle Boumova průměrného odhadu a ostatnímu pozadí 0,36 mlx. [P. J. Bouma, Natural Illumination and Visibility at Night, s. 297](https://pearl-hifi.com/06_Lit_Archive/02_PEARL_Arch/Vol_16/Sec_53/Philips_Tech_Review/PTechReview-05-1940-296.pdf#page=2)
+
+**Optimistický model** nahrazuje celých 0,50 mlx zjednodušeným výpočtem podle [GAMBONS](https://arxiv.org/abs/2101.01500). Pro každý okamžik včetně všech bodů grafu určí z místního hvězdného času a zeměpisné šířky, která část oblohy je nad obzorem. Světlo jednotlivých částí oblohy váží podle úhlu dopadu na vodorovnou plochu a útlumu v atmosféře.
+
+- **Hvězdy** vycházejí z [mapy astrogo](https://github.com/TuSKan/astrogo/releases/tag/starmap-v2) podle katalogů Gaia DR3 a Hipparcos. Jas v pásmu Johnson V převádíme na odhad osvětlenosti pomocí [0,00254 mlx pro hvězdu nulté velikosti](https://arxiv.org/pdf/1405.4209#page=3).
+- **Ostatní pozadí oblohy** zahrnuje difuzní světlo Mléčné dráhy odhadnuté z [map prachu SFD98](https://portal.nersc.gov/project/cosmo/data/dust/v0_1/maps/) podle [Kawary a kol., tabulka 2](https://arxiv.org/pdf/1701.00885#page=12), slabé mimogalaktické světlo, [zvířetníkové světlo](https://doi.org/10.1051/aas:1998105) podle polohy Země vůči Slunci a vlastní svit atmosféry (*airglow*).
+
+Pro jasnou atmosféru u hladiny moře používáme efektivní optickou tloušťku 0,075 podle [zjednodušeného postupu GAMBONS, oddíl 5](https://arxiv.org/pdf/2408.17371#page=7). Pro svit atmosféry předpokládáme vrstvu ve výšce 87 km s typickým jasem 0,15 mcd/m² ve svislém směru před útlumem. Její skutečný jas může během noci výrazně kolísat. Aplikace nepoužívá živá měření tohoto svitu.
+
+Například v NamibRand (24,95° j. š., 16° v. d.) vychází samotné přirozené pozadí za jasna 8. 12. 2026 ve 20:00 UTC na 1,12 mlx a 9. 12. v 01:00 UTC na 1,21 mlx. Slunce, Měsíc a záře měst se počítají zvlášť.
+
+<details>
+<summary>Zdrojová data a vytvoření tabulky</summary>
+
+Data mise [Gaia Evropské kosmické agentury](https://www.cosmos.esa.int/gaia) zpracovalo konsorcium [DPAC](https://www.cosmos.esa.int/web/gaia/dpac/consortium). Mapu hvězd sestavil Rener Castro, [astrogo, licence MIT](public/astrogo-LICENSE.txt). Autory map SFD98 jsou D. J. Schlegel, D. P. Finkbeiner a M. Davis.
+
+Tabulka `src/sky-map.ts` obsahuje součty v polích 6° × 6°. K jejímu obnovení stáhněte tři soubory z odkazů v [generátoru](scripts/build-sky-map.py) do `outputs/` a spusťte `python scripts/build-sky-map.py` v prostředí s balíčkem `astropy-healpix`. Běžné sestavení aplikace používá hotovou tabulku.
+
+</details>
+
+### Oblačnost
 
 Kód METAR udává podíl oblohy pokrytý oblaky. K odhadu jejich vlivu aplikace používá střed každé kategorie a předpokládá běžný oblak, pro který USNO uvádí třetinovou osvětlenost. Při zakrytém podílu `f` se čtyři příspěvky přirozeného světla násobí hodnotou `(1 − f) + f / 3`. Tento převod je odhadem aplikace. Skutečný útlum závisí také na hustotě oblaků a na tom, zda zakrývají Slunce nebo Měsíc. [USNO Circular 171, s. 8 a 20](https://archive.org/stream/DTIC_ADA182110/DTIC_ADA182110_djvu.txt) · [FAA, kategorie pokrytí oblohy v METAR](https://www.faa.gov/air_traffic/publications/atpubs/aim/aim0701.html)
 
@@ -77,15 +100,31 @@ Pro dalších 334 minut převážně jasné noci ze 4. na 5. srpna 2023 v Oregon
 
 Atlas Davida Lorenze pro rok 2025 udává poměr umělého a referenčního přirozeného jasu v zenitu (LPI). Referenci 22 mag/arcsec² odpovídá přibližně 0,172 mcd/m². Pro otevřený obzor aplikace odhaduje příspěvek k vodorovné osvětlenosti jako `LPI × 0,172 × 2π` mlx. Koeficient 2π vychází z měření za jasných nocí v okolí Berlína. Pro výchozí polohu v Praze vrací atlas LPI přibližně 36,22, tedy asi **39 mlx** světelné záře. [Atlas Davida Lorenze a definice LPI](https://djlorenz.github.io/astronomy/lp/colors.html) · [Referenční jas zenitu](https://www.nps.gov/subjects/nightskies/NSQmetrics.html) · [Jechow a kol., oddíl 3.4](https://arxiv.org/html/2202.08258v1#S3.SS4)
 
-Tento příspěvek představuje noční odhad za jasna. Pro stejné místo se přičítá jednou v každém okamžiku zobrazeného intervalu při všech volbách oblačnosti. Skutečný vliv mraků na městskou záři závisí mimo jiné na vzdálenosti světelných zdrojů a výšce oblačnosti. [Kocifaj a kol., model vlivu oblačnosti](https://doi.org/10.1073/pnas.2508001122)
+#### Odraz od oblačnosti a zastínění
+
+Pro zataženou oblohu (OVC) používá optimistický model poměry **vodorovné osvětlenosti Eᵥ** ze [studie Kocifaje, Falchiho a Kundracika (2025), tabulka 1](https://pmc.ncbi.nlm.nih.gov/articles/PMC12595471/#t01). Autoři simulovali Žilinu. Z obou variant atmosféry používáme tu s nízkou optickou tloušťkou aerosolů (AOD 0,1). Každé číslo vyjadřuje poměr umělé osvětlenosti při zatažené a jasné obloze.
+
+| Scénář | 300 m | 1 000 m | 2 000 m | 4 000 m |
+| --- | ---: | ---: | ---: | ---: |
+| Centrum města | 16,8 | 11,1 | 5,8 | 2,6 |
+| Okraj města | 12,2 | 9,9 | 6,3 | 3,1 |
+| Za městem, jeden průměr města od okraje | 0,4 | 1,8 | 3,9 | 5,0 |
+
+Nízké oblaky vracejí světlo k zemi poblíž zdrojů. Zároveň brání části světla proniknout výš do atmosféry, odkud by se rozptýlilo i do vzdálenějších míst. Proto může za městem záře zeslábnout. Mezi výškami v tabulce aplikace lineárně interpoluje. Mimo rozsah použije nejbližší krajní hodnotu a uvede to u výsledku. Při 2 000 ft AGL (609,6 m) a OVC vychází pro výchozí scénář **za městem** poměr 1,02, pro centrum města 14,28.
+
+Pro částečnou oblačnost používáme [jednovrstvou aproximaci toku záření podle Zhang a kol., rovnice 2](https://doi.org/10.1175/JAS-D-22-0219.1). Pro podíl pokrytí `f` podle METAR a tabulkový poměr `R` je umělá osvětlenost `E = (1 − f) × E_jasno + f × R × E_jasno`. Tuto aproximaci přenášíme z krátkovlnného záření na noční osvětlenost. Skutečný vliv mezer mezi oblaky může být nelineární. Řádek **Umělá světelná záře** zahrnuje celý výsledek včetně odrazu a zastínění. Do součtu vstupuje jednou. Útlum přirozených zdrojů se počítá zvlášť.
+
+**Více měst a vesnic.** [Lorenzův atlas](https://djlorenz.github.io/astronomy/lp/) už v každém bodě zahrnuje společný vliv okolních zdrojů za jasna. Aplikace použije jeden ručně vybraný scénář pro jejich souhrnnou záři. V místě mezi obcemi mohou mraky současně zesílit světlo blízké vesnice a zeslabit světlo vzdáleného města. Samotný údaj z atlasu toto rozlišení neumožňuje. [Výpočet pro jednotlivé zdroje podle Kocifaje a Falchiho](https://doi.org/10.1093/mnrasl/slaf083) vyžaduje rozložení světelných emisí a závislost přenosu světla na vzdálenosti. Scénáře pro Žilinu proto slouží k porovnání možných podmínek v jiných místech.
 
 ## Mapová data a offline režim
 
 Při každém načtení produkční aplikace se na serveru ověří dostupnost nové verze. Jakmile se nová verze celá stáhne, stránka se automaticky obnoví. Bez připojení nebo při přerušené aktualizaci můžete dál používat poslední uloženou verzi.
 
-Po prvním načtení produkční verze a dokončení ukládání dat fungují astronomické výpočty ve všech záložkách bez připojení. Přibalený tmavý mapový podklad má nejvyšší podrobnost v Praze, regionální pokrytí v jejím okolí a přehledovou mapu světa. Další podrobné dlaždice, standardní podklad OpenStreetMap a barevnou vrstvu Lorenzova atlasu aplikace načítá online.
+Po prvním načtení produkční verze a dokončení ukládání dat fungují všechny záložky i bez připojení. **Jakmile prohlížeč ohlásí režim offline, aplikace přepne na pesimistický model**, i když už má pro místo uloženou dlaždici atlasu. Po obnovení připojení lze optimistický model znovu ručně vybrat.
 
-Po zapnutí záře měst se z webu autora načte číselná dlaždice atlasu pro vybrané místo. První načtení oblasti vyžaduje připojení. Dokud jsou data nedostupná, aplikace označí zobrazenou osvětlenost jako přirozenou. [Lorenzův atlas 2025 a pokrytí](https://djlorenz.github.io/astronomy/lp/)
+Přibalený tmavý mapový podklad má nejvyšší podrobnost v Praze, regionální pokrytí v jejím okolí a přehledovou mapu světa. Další podrobné dlaždice, standardní podklad OpenStreetMap a barevnou vrstvu Lorenzova atlasu aplikace načítá online.
+
+Po výběru optimistického modelu se z webu autora načte číselná dlaždice atlasu pro vybrané místo. Pokud je prohlížeč online, ale data atlasu jsou nedostupná nebo místo leží mimo pokrytí, aplikace zobrazí přirozené světlo včetně proměnlivého pozadí a vynechá městskou záři. [Lorenzův atlas 2025 a pokrytí](https://djlorenz.github.io/astronomy/lp/)
 
 Polohy zobrazené na mapě, měsíční fáze a časy událostí zajišťuje SunCalc. Mapové dlaždice v `public/map` pocházejí z OpenFreeMap a používají schéma OpenMapTiles. Data přispěvatelů OpenStreetMap jsou dostupná pod licencí ODbL. [SunCalc](https://github.com/mourner/suncalc) · [OpenFreeMap](https://openfreemap.org/quick_start/) · [OpenMapTiles](https://openmaptiles.org/) · [OpenStreetMap](https://www.openstreetmap.org/copyright) · [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/)
 

@@ -74,15 +74,19 @@ h1 { font-size: clamp(29px, 2.45vw, 40px); font-weight: 640; letter-spacing: -.0
 .map-content { flex: 1; min-height: 0; display: flex }
 .map-viewport { position: relative; flex: 1; min-width: 0; background: #181e2a; isolation: isolate; overflow: hidden }
 .lighting-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 13px }
-.cloud-control, .skyglow-control { display: inline-flex; align-items: center; gap: 7px; color: #c4c7d4; font-size: 12px; white-space: nowrap }
-.cloud-control select { min-height: 32px; padding-inline: 6px; border: 1px solid #414656; border-radius: 6px; background: #1c1f2c; color: #e2e2ee; font: 12px var(--mono); cursor: pointer }
-.cloud-control select:hover { background: #282b38 }
-.skyglow-control { min-height: 32px; cursor: pointer }
-.skyglow-control input { margin: 0; width: 15px; height: 15px; accent-color: var(--accent); cursor: pointer }
-.map-viewport > .lighting-controls { display: contents }
-.map-viewport .cloud-control, .map-viewport .skyglow-control { position: absolute; z-index: 980; top: 8px; border-radius: 6px; background: #171c28f5; box-shadow: 0 2px 6px #0004 }
-.map-viewport .cloud-control { left: 50%; transform: translateX(-50%); padding-left: 9px }
-.map-viewport .skyglow-control { left: 8px; padding-inline: 8px; border: 1px solid #414656 }
+.lighting-controls label { display: inline-flex; align-items: center; gap: 7px; color: #c4c7d4; font-size: 12px; white-space: nowrap }
+.lighting-controls :is(select, input) { min-height: 32px; padding-inline: 6px; border: 1px solid #414656; border-radius: 6px; background: #1c1f2c; color: #e2e2ee; font: inherit }
+.lighting-controls select { cursor: pointer }
+.cloud-layer:has(+ [role="status"]:not(:empty)) { margin-bottom: 5px }
+.cloud-layer input { width: 82px; font-family: var(--mono) }
+.cloud-layer input:invalid { border-color: var(--sun) }
+.cloud-control select { font-family: var(--mono) }
+.lighting-controls select:hover { background: #282b38 }
+.map-viewport > .lighting-controls {
+  position: absolute; z-index: 980; inset: 8px 8px auto; pointer-events: none;
+  display: grid; grid-template-columns: 1fr auto minmax(40px, 1fr); justify-items: start; gap: 8px;
+}
+.map-viewport .lighting-controls label { pointer-events: auto; padding-left: 9px; border-radius: 6px; background: #171c28f5; box-shadow: 0 2px 6px #0004 }
 .skyglow-note { padding: 7px 18px; color: #bac0d1; font-size: 11px; line-height: 1.5 }
 .map-card > .skyglow-note { border-top: 1px solid var(--border) }
 .skyglow-note a, .skyglow-retry { color: #c7b9f1; text-decoration: underline; text-underline-offset: 2px }
@@ -212,6 +216,11 @@ footer .legend-dot { width: 6px; height: 6px }
   #twilight-key { font-size: 9px }
   .sky-cards { gap: 12px }
 }
+@media(max-width: 850px) {
+  .lighting-controls label { gap: 4px; font-size: 11px }
+  .lighting-controls select { padding-inline: 3px }
+  .map-viewport .lighting-controls label { padding-left: 5px }
+}
 @media(max-width: 800px) {
   .map-layout { height: auto; grid-template-columns: 1fr }
   .map-card { height: clamp(360px, 49vh, 470px) }
@@ -289,10 +298,11 @@ footer .legend-dot { width: 6px; height: 6px }
   .zoom-box { display: flex }
   .zoom-box button + button { border-top: 0; border-left: 1px solid #343948 }
   .map-tools button { width: 34px; height: 32px }
-  .map-viewport .skyglow-control { left: 5px; gap: 4px; padding-inline: 5px; font-size: 11px }
-  .map-viewport .cloud-control { gap: 4px; padding-left: 5px; font-size: 11px }
-  .map-viewport .cloud-control select { padding-inline: 3px; font-size: 11px }
+  .map-viewport > .lighting-controls { inset-inline: 5px }
   .skyglow-note { padding: 5px 10px }
+  .cloud-layer { gap: 5px 10px }
+  .cloud-layer input { width: 73px }
+  .map-card:has(.cloud-layer:not([hidden])) { min-height: 426px }
   #geolocate { width: 35px; height: 34px }
   .map-foot { padding: 0 11px; min-height: 34px; gap: 5px; touch-action: pan-y }
   .map-foot > span { display: none }
@@ -366,11 +376,12 @@ footer .legend-dot { width: 6px; height: 6px }
 @media(max-width: 420px) {
   .tab .icon { display: none }
 }
-@media(max-width: 365px), (min-width: 801px) and (max-width: 825px) {
-  .map-viewport .cloud-control { padding-left: 0 }
-  .map-viewport .cloud-control > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) }
-}
 @media(max-width: 365px) {
+  .cloud-layer label { display: grid; grid-auto-flow: column; row-gap: 2px }
+  .cloud-layer label > span { grid-area: 1 / 1 / 2 / 3 }
+  .cloud-layer :is(input, select) { grid-row: 2 }
+  .map-viewport .lighting-controls .cloud-control { padding-left: 0 }
+  .lighting-controls .cloud-control > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) }
   .header-inner { padding-inline: 8px }
   .tab { padding-inline: 6px }
   .overview-heading { padding-inline: 8px }

@@ -136,6 +136,7 @@
     height: clamp(340px, calc(100cqh - 12px), 580px);
   }
   .mc-card:has(.skyglow-note:not([hidden])) { min-height: 455px }
+  .mc-card:has(.skyglow-note:not([hidden]) .cloud-layer:not([hidden])) { min-height: 545px }
   .mc-header { gap: 10px; padding: 13px 12px }
   .mc-header h2 { font-size: 15px }
   .mc-time { font-size: 11px }
@@ -157,7 +158,5 @@
   .mc-header h2 { flex-basis: 100% }
   .mc-time { margin-top: 0 }
   .mc-controls { width: 100%; justify-content: space-between }
-  .mc-controls .cloud-control { font-size: 11px; gap: 4px }
-  .mc-controls .cloud-control select { padding-inline: 3px; font-size: 11px }
   .mc-readings { padding-top: 9px }
 }

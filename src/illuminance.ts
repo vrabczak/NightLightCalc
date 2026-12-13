@@ -1,4 +1,6 @@
 import { getMoonIllumination, getMoonPosition, getPosition, type MoonPosition, type Position } from 'suncalc'
+import { cloudCoverOktas, getCloudEffect, type CloudCover, type CloudLayer } from './cloud-skyglow.ts'
+import { getNightBackground } from './night-background.ts'
 
 // Horizontal illuminance at sea level. Photometry from USNO Circular 171,
 // Janiczek & DeYoung (1987), pp. 20–23 and Appendix B. Angles below are in radians.
@@ -6,15 +8,13 @@ const RAD = Math.PI / 180
 const EARTH_RADIUS_KM = 6378.14 // same spherical observer as SunCalc
 const SUN_DISTANCE_KM = 149598000 // Earth–Sun distance used in SunCalc's lunar phase
 const MILLILUX_PER_LUX = 1000
-const NIGHT_BACKGROUND_MLX = 0.5
-// Direct starlight from bright and faint stars, Bouma (1940), p. 297.
-const STARLIGHT_MLX = 0.14
+// USNO's 0.50 mlx includes 0.14 mlx of starlight (Bouma, 1940, p. 297).
+const usnoBackground = { stars: 0.14, otherBackground: 0.36 }
 // The reference zenith luminance for Lorenz's index (22 mag/arcsec²), in mcd/m².
 const NATURAL_ZENITH_MCD_M2 = 0.172
 
-// Representative coverage in eighths of the sky for each METAR category.
-export const cloudCoverOktas = { SKC: 0, FEW: 1.5, SCT: 3.5, BKN: 6, OVC: 8 } as const
-export type CloudCover = keyof typeof cloudCoverOktas
+export { cloudCoverOktas, type CloudCover }
+export type IlluminanceModel = 'pessimistic' | 'optimistic'
 
 export interface Illuminance {
   /** All components and the total are in millilux. */
@@ -75,7 +75,7 @@ function horizontalTransmission(altitude: number): number {
 /** SunCalc's apparent altitudes in degrees, geocentric lunar distance in km, and illuminated fraction. */
 export function getIlluminanceFromPositions(
   sun: Pick<Position, 'altitude'>, moon: Pick<MoonPosition, 'altitude' | 'distance'>, illuminatedFraction: number,
-  cloudCover: CloudCover = 'SKC', artificialSkyglowMlx = 0,
+  cloudCover: CloudCover = 'SKC', artificialSkyglowMlx = 0, background = usnoBackground,
 ): Illuminance {
   const sunAltitude = geometricAltitude(sun.altitude)
   const moonAltitude = geometricAltitude(moon.altitude) // already topocentric
@@ -100,8 +100,8 @@ export function getIlluminanceFromPositions(
   const solarMlx = 133775 * MILLILUX_PER_LUX * horizontalTransmission(apparentAltitude(sunAltitude)) * transmission
   const lunarMlx = 0.418 * MILLILUX_PER_LUX * phaseFactor / distanceFactor
     * horizontalTransmission(apparentAltitude(moonAltitude)) * transmission
-  const stars = STARLIGHT_MLX * transmission
-  const otherBackground = (NIGHT_BACKGROUND_MLX - STARLIGHT_MLX) * transmission
+  const stars = background.stars * transmission
+  const otherBackground = background.otherBackground * transmission
   return {
     sun: solarMlx,
     moon: lunarMlx,
@@ -112,14 +112,28 @@ export function getIlluminanceFromPositions(
   }
 }
 
+/** Use the same positions and background for the map, table and chart. */
+export function getSkyPhotometry(
+  date: Date, latitude: number, longitude: number, cloudCover: CloudCover, clearSkyglowMlx: number,
+  model: IlluminanceModel, layer?: CloudLayer,
+) {
+  const sun = getPosition(date, latitude, longitude)
+  const moon = getMoonPosition(date, latitude, longitude)
+  const light = getMoonIllumination(date)
+  const background = model === 'optimistic' ? getNightBackground(date, latitude, longitude) : usnoBackground
+  const artificialSkyglowMlx = model === 'optimistic'
+    ? clearSkyglowMlx * getCloudEffect(cloudCover, layer).factor
+    : clearSkyglowMlx
+  const illuminance = getIlluminanceFromPositions(sun, moon, light.fraction, cloudCover, artificialSkyglowMlx, background)
+  return { sun, moon, light, illuminance }
+}
+
 /** Latitude and east-positive longitude are supplied in degrees by the map. */
 export function getIlluminance(
-  date: Date, latitude: number, longitude: number, cloudCover: CloudCover = 'SKC', artificialSkyglowMlx = 0,
+  date: Date, latitude: number, longitude: number, cloudCover: CloudCover = 'SKC', clearSkyglowMlx = 0,
+  model: IlluminanceModel = 'pessimistic', layer?: CloudLayer,
 ): Illuminance {
-  return getIlluminanceFromPositions(
-    getPosition(date, latitude, longitude), getMoonPosition(date, latitude, longitude),
-    getMoonIllumination(date).fraction, cloudCover, artificialSkyglowMlx,
-  )
+  return getSkyPhotometry(date, latitude, longitude, cloudCover, clearSkyglowMlx, model, layer).illuminance
 }
 
 export function getClearSkyIlluminance(date: Date, latitude: number, longitude: number): Illuminance {

@@ -1,5 +1,6 @@
 import * as SunCalc from 'suncalc'
-import { getIlluminanceFromPositions, type CloudCover, type Illuminance } from './illuminance'
+import type { CloudLayer } from './cloud-skyglow.ts'
+import { getSkyPhotometry, type CloudCover, type Illuminance, type IlluminanceModel } from './illuminance.ts'
 
 const DAY_MS = 86_400_000
 
@@ -40,14 +41,13 @@ function moonPhaseName(phase: number): string {
 }
 
 export function getSky(
-  date: Date, latitude: number, longitude: number, cloudCover: CloudCover = 'SKC', artificialSkyglowMlx = 0,
+  date: Date, latitude: number, longitude: number, cloudCover: CloudCover = 'SKC', clearSkyglowMlx = 0,
+  model: IlluminanceModel = 'pessimistic', layer?: CloudLayer,
 ): Sky {
-  const sun = SunCalc.getPosition(date, latitude, longitude)
-  const moon = SunCalc.getMoonPosition(date, latitude, longitude)
-  const light = SunCalc.getMoonIllumination(date)
+  const { sun, moon, light, illuminance } = getSkyPhotometry(date, latitude, longitude, cloudCover, clearSkyglowMlx, model, layer)
 
   return {
-    illuminance: getIlluminanceFromPositions(sun, moon, light.fraction, cloudCover, artificialSkyglowMlx),
+    illuminance,
     sun: { azimuth: sun.azimuth, elevation: sun.altitude },
     moon: {
       azimuth: moon.azimuth,

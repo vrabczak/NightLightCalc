@@ -6,8 +6,9 @@ import './pwa'
 import { getDayEvents, getSky, type DayEvents } from './astronomy'
 import { createSkyMap, type MapPoint } from './map'
 import { createDataTable } from './data-table'
-import { lorenzSkyglowMlx, type CloudCover } from './illuminance'
-import { lightingControls, skyglowNote, type SkyglowReading } from './illuminance-display'
+import { lorenzSkyglowMlx } from './illuminance'
+import { defaultCloudLayer, getCloudEffect, type CloudCover, type CloudLayer } from './cloud-skyglow'
+import { lightingControls, selectedModel, skyglowNote, type SkyglowReading } from './illuminance-display'
 import { getLorenzLpi, isLorenzCoverage } from './lorenz-atlas'
 import { createObservationChart } from './observation-chart'
 import { createMoonlightCalendar } from './moonlight-calendar'
@@ -31,6 +32,7 @@ let start = midnightUTC(openedAt)
 let offset = openedAt.getUTCHours() * 60 + openedAt.getUTCMinutes()
 let point: MapPoint = { ...prague }
 let cloudCover: CloudCover = 'SKC'
+let cloudLayer = defaultCloudLayer
 let skyglow: SkyglowReading = { status: 'off' }
 let skyglowRequest = 0
 const tabs = ['map', 'table', 'chart', 'calendar'] as const
@@ -166,7 +168,7 @@ function renderTimelineLabels() {
 
 function render() {
   const current = new Date(start + offset * minute)
-  const sky = getSky(current, point.lat, point.lng, cloudCover, skyglow.millilux)
+  const sky = getSky(current, point.lat, point.lng, cloudCover, skyglow.millilux, selectedModel(skyglow), cloudLayer)
   const key = [midnightUTC(current), point.lat, point.lng].join('/')
   if (key !== eventKey) {
     dayEvents = getDayEvents(current, point.lat, point.lng)
@@ -192,7 +194,7 @@ function render() {
   } else if (tab === 'table') {
     renderTable(current, point.lat, point.lng, sky, dayEvents, skyglow)
   } else if (tab === 'chart') {
-    renderChart(start, current, point.lat, point.lng, cloudCover, skyglow)
+    renderChart(start, current, point.lat, point.lng, cloudCover, skyglow, cloudLayer)
   } else {
     renderCalendar(current, point.lat, point.lng)
   }
@@ -224,35 +226,42 @@ for (const select of cloudSelects) {
   select.onchange = () => {
     cloudCover = select.value as CloudCover
     for (const other of cloudSelects) other.value = cloudCover
-    render()
+    displaySkyglow()
   }
 }
 
-const skyglowChecks = document.querySelectorAll<HTMLInputElement>('.skyglow-control input')
+const modelSelects = document.querySelectorAll<HTMLSelectElement>('.model-control select')
 const skyglowNotes = document.querySelectorAll<HTMLElement>('.skyglow-note')
 const skyglowMessages = {
   off: '',
   loading: 'Načítám záři měst. Zatím je zobrazeno pouze přirozené světlo.',
   outside: 'Místo je mimo pokrytí atlasu. Zobrazeno je pouze přirozené světlo.',
   error: 'Data atlasu se nepodařilo načíst. Zobrazeno je pouze přirozené světlo.',
-  ready: 'Aplikace přičítá odhad městské záře nad rámec oficiálního modelu United States Naval Observatory pro výpočet přirozené osvětlenosti.',
+  ready: 'Světlo hvězd a pozadí oblohy se mění podle místa, data a času UTC. Odhad městské záře vychází z atlasu.',
 } as const
 
-function displaySkyglow(reading: SkyglowReading) {
+function displaySkyglow(reading: SkyglowReading = skyglow) {
   skyglow = reading
-  for (const check of skyglowChecks) check.checked = reading.status !== 'off'
+  const cloudy = reading.status !== 'off' && cloudCover !== 'SKC'
+  let message: string = skyglowMessages[reading.status]
+  if (cloudy && reading.status === 'ready') {
+    const { limitMeters } = getCloudEffect(cloudCover, cloudLayer)
+    message = limitMeters === null ? '' : `Použita mezní výška studie ${limitMeters} m.`
+  }
+  for (const select of modelSelects) select.value = selectedModel(reading)
   for (const note of skyglowNotes) {
     note.hidden = reading.status === 'off'
-    note.querySelector<HTMLElement>('[role="status"]')!.textContent = skyglowMessages[reading.status]
+    note.querySelector<HTMLElement>('.cloud-layer')!.hidden = !cloudy
+    note.querySelector<HTMLElement>('[role="status"]')!.textContent = message
     note.querySelector<HTMLButtonElement>('.skyglow-retry')!.hidden = reading.status !== 'error'
-    note.querySelector<HTMLAnchorElement>('a')!.hidden = reading.status !== 'ready'
+    note.querySelector<HTMLElement>('.atlas-link')!.hidden = cloudy || reading.status !== 'ready'
   }
   render()
 }
 
 async function refreshSkyglow(enabled: boolean) {
   const request = ++skyglowRequest
-  if (!enabled) {
+  if (!enabled || !navigator.onLine) {
     displaySkyglow({ status: 'off' })
     return
   }
@@ -271,12 +280,30 @@ async function refreshSkyglow(enabled: boolean) {
   if (request === skyglowRequest) displaySkyglow({ status: 'ready', millilux: lorenzSkyglowMlx(lpi) })
 }
 
-for (const check of skyglowChecks) {
-  check.checked = false
-  check.onchange = () => { void refreshSkyglow(check.checked) }
+for (const select of modelSelects) {
+  select.onchange = () => { void refreshSkyglow(select.value === 'optimistic') }
 }
 for (const note of skyglowNotes) {
   note.querySelector<HTMLButtonElement>('.skyglow-retry')!.onclick = () => { void refreshSkyglow(true) }
+}
+
+const bases = document.querySelectorAll<HTMLInputElement>('.cloud-layer input')
+const scenarios = document.querySelectorAll<HTMLSelectElement>('.cloud-layer select')
+for (const input of bases) {
+  input.onkeydown = event => { if (event.key === 'Enter') input.blur() }
+  input.onchange = () => {
+    if (input.validity.valid) cloudLayer = { ...cloudLayer, baseFt: input.valueAsNumber }
+    for (const other of bases) other.value = String(cloudLayer.baseFt)
+    displaySkyglow()
+  }
+}
+for (const select of scenarios) {
+  select.value = cloudLayer.scenario
+  select.onchange = () => {
+    cloudLayer = { ...cloudLayer, scenario: select.value as CloudLayer['scenario'] }
+    for (const other of scenarios) other.value = cloudLayer.scenario
+    displaySkyglow()
+  }
 }
 
 for (const [index, name] of tabs.entries()) {
@@ -364,8 +391,14 @@ $('now').onclick = () => {
   setOffset((nowMinute - start) / minute)
 }
 function updateNetwork() {
-  $('network').classList.toggle('offline', !navigator.onLine)
-  $('network').querySelector('span')!.textContent = navigator.onLine ? 'Online' : 'Offline'
+  const offline = !navigator.onLine
+  $('network').classList.toggle('offline', offline)
+  $('network').querySelector('span')!.textContent = offline ? 'Offline' : 'Online'
+  for (const select of modelSelects) {
+    select.querySelector<HTMLOptionElement>('option[value="optimistic"]')!.disabled = offline
+  }
+  // Invalidate pending atlas requests too, even if a tile is already cached.
+  if (offline && skyglow.status !== 'off') void refreshSkyglow(false)
 }
 function updateClock() { $('clock').textContent = new Date().toISOString().slice(11, 19) }
 window.addEventListener('online', updateNetwork)

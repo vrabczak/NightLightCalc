@@ -1,7 +1,8 @@
 import { getSky } from './astronomy'
 import { bindChartProbe, minute, shortDate, stamp } from './chart-time'
-import type { CloudCover } from './illuminance'
-import { lightingControls, formatIlluminance, skyglowNote, skyglowMissing, type SkyglowReading } from './illuminance-display'
+import type { CloudLayer } from './cloud-skyglow'
+import type { CloudCover, IlluminanceModel } from './illuminance'
+import { lightingControls, formatIlluminance, selectedModel, skyglowNote, skyglowMissing, type SkyglowReading } from './illuminance-display'
 import { getObservationNight, type ObservationNight } from './observation-night'
 import { angle, utcTime } from './sky-panels'
 import './moon-chart.css'
@@ -10,11 +11,7 @@ const detailMax = 5
 const day = 24 * 60 * minute
 type LightRange = 'detail' | 'full'
 
-function readingAt(time: number, lat: number, lng: number, cloudCover: CloudCover, skyglowMlx?: number) {
-  const sky = getSky(new Date(time), lat, lng, cloudCover, skyglowMlx)
-  return { total: sky.illuminance.total, elevation: sky.moon.elevation }
-}
-type Reading = ReturnType<typeof readingAt>
+type Reading = { total: number; elevation: number }
 
 function timeGrid({ sunset, sunrise }: ObservationNight) {
   return Array.from({ length: 5 }, (_, i) => {
@@ -121,15 +118,22 @@ export function createObservationChart(panel: HTMLElement, spanMinutes: number) 
   const halfSpan = spanMinutes * minute / 2
   let midpoint: number, latitude: number, longitude: number, selectedTime: number
   let cloudCover: CloudCover
+  let cloudLayer: CloudLayer
+  let model: IlluminanceModel
   let skyglowMlx: number | undefined
   let night: ObservationNight | null = null
   let samples: Reading[], grid: string, moveCursor: ReturnType<typeof drawPlot>
   let preferredRange: LightRange | undefined
 
+  function readingAt(time: number): Reading {
+    const sky = getSky(new Date(time), latitude, longitude, cloudCover, skyglowMlx, model, cloudLayer)
+    return { total: sky.illuminance.total, elevation: sky.moon.elevation }
+  }
+
   function showReading(time: number) {
     if (!night) return
     time = Math.max(night.sunset, Math.min(time, night.sunrise))
-    const reading = readingAt(time, latitude, longitude, cloudCover, skyglowMlx)
+    const reading = readingAt(time)
     const light = formatIlluminance(reading.total), moon = angle(reading.elevation, true)
     lightLabel.textContent = light
     moonLabel.textContent = moon
@@ -157,8 +161,7 @@ export function createObservationChart(panel: HTMLElement, spanMinutes: number) 
     const duration = sunrise - sunset
     const sampleMinutes = duration > 2 * day ? 30 : 5
     const steps = Math.max(1, Math.ceil(duration / (sampleMinutes * minute)))
-    samples = Array.from({ length: steps + 1 }, (_, i) =>
-      readingAt(sunset + duration * i / steps, latitude, longitude, cloudCover, skyglowMlx))
+    samples = Array.from({ length: steps + 1 }, (_, i) => readingAt(sunset + duration * i / steps))
     grid = timeGrid(night)
     probe.min = String(Math.floor(sunset / minute))
     probe.max = String(Math.ceil(sunrise / minute))
@@ -166,7 +169,10 @@ export function createObservationChart(panel: HTMLElement, spanMinutes: number) 
     redraw()
   }
 
-  return (intervalStart: number, current: Date, lat: number, lng: number, cover: CloudCover, skyglow: SkyglowReading) => {
+  return (
+    intervalStart: number, current: Date, lat: number, lng: number,
+    cover: CloudCover, skyglow: SkyglowReading, layer: CloudLayer,
+  ) => {
     const center = intervalStart + halfSpan
     lightName.textContent = skyglowMissing(skyglow) ? 'Přirozená osvětlenost' : 'Celková osvětlenost'
     const nightChanged = midpoint !== center || latitude !== lat || longitude !== lng
@@ -180,8 +186,11 @@ export function createObservationChart(panel: HTMLElement, spanMinutes: number) 
       for (const el of panel.querySelectorAll<HTMLElement>('.mc-time, .mc-ranges, .mc-readings, .mc-frame')) el.hidden = !night
       panel.querySelector<HTMLElement>('.mc-empty')!.hidden = !!night
     }
-    if (nightChanged || cloudCover !== cover || skyglowMlx !== skyglow.millilux) {
+    const nextModel = selectedModel(skyglow)
+    if (nightChanged || model !== nextModel || cloudCover !== cover || cloudLayer !== layer || skyglowMlx !== skyglow.millilux) {
+      model = nextModel
       cloudCover = cover
+      cloudLayer = layer
       skyglowMlx = skyglow.millilux
       if (night) drawNight(night)
     }

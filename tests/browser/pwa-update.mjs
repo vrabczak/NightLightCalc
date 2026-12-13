@@ -93,4 +93,7 @@ test('ordinary page loads check the deployed release and cache a successful upda
   await page.reload()
   await waitForRelease(page, 'second')
   await page.getByRole('tab', { name: 'Mapa' }).waitFor()
+  const model = page.getByRole('combobox', { name: 'Model' })
+  assert.equal(await model.inputValue(), 'pessimistic')
+  assert.equal(await model.locator('option[value="optimistic"]').isDisabled(), true)
 })
