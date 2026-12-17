@@ -8,7 +8,7 @@ const utc = new Intl.DateTimeFormat('cs-CZ', { day: 'numeric', month: 'numeric',
   minute: '2-digit', second: '2-digit', timeZone: 'UTC' })
 export const nauticalMiles = (nm: number) => formatDistance(nm) + ' NM'
 
-export function createRouteChart(panel: HTMLElement) {
+export function createRouteChart(panel: HTMLElement, onSelect: (point: FlightPoint) => void) {
   panel.innerHTML = `
     <dl class="mc-readings">
       <div class="mc-light"><dt id="route-light-title"></dt><dd id="route-light"></dd></div>
@@ -48,6 +48,7 @@ export function createRouteChart(panel: HTMLElement) {
       tick.style.left = 100 * at / length + '%'
       const label = document.createElement('span')
       label.textContent = formatDistance(at)
+      label.dataset.fraction = String(at / length)
       tick.append(label)
       axis.append(tick)
     }
@@ -55,14 +56,14 @@ export function createRouteChart(panel: HTMLElement) {
     // Leave room for both endpoints. All names, including crowded ones,
     // remain accessible in the row of buttons below the plot.
     const gap = Math.min(64, width / 4)
-    const markers: { x: number; name: string }[] = []
+    const markers: { x: number; index: number }[] = []
     for (const [i, point] of samples.entries()) {
       if (!point.name) continue
       const x = width * point.distanceNm / length
       if (i !== samples.length - 1 && (x - (markers.at(-1)?.x ?? -Infinity) < gap || width - x < gap)) continue
-      markers.push({ x, name: point.name })
+      markers.push({ x, index: i })
     }
-    for (const [i, { x, name }] of markers.entries()) {
+    for (const [i, { x, index }] of markers.entries()) {
       const marker = document.createElement('div')
       marker.className = 'route-marker'
       marker.style.left = x / width * 100 + '%'
@@ -70,7 +71,8 @@ export function createRouteChart(panel: HTMLElement) {
       const left = markers[i - 1]?.x ?? -120
       const right = markers[i + 1]?.x ?? width + (width < 500 ? 64 : 110)
       label.style.maxWidth = Math.min(160, x - left, right - x) - 6 + 'px'
-      label.textContent = name
+      label.textContent = samples[index].name
+      label.dataset.sample = String(index)
       marker.append(label)
       axis.append(marker)
     }
@@ -96,8 +98,7 @@ export function createRouteChart(panel: HTMLElement) {
     const cursor = plot.querySelector<HTMLElement>('.mc-cursor')!
     const dot = cursor.querySelector<HTMLElement>('i')!
 
-    function inspect(index: number) {
-      selected = index
+    function inspect(index: number, preview = false) {
       const point = flight[index]
       const time = new Date(start + Math.round(point.elapsedMs))
       light.textContent = formatIlluminance(totals[index], true)
@@ -106,13 +107,20 @@ export function createRouteChart(panel: HTMLElement) {
       when.textContent = utc.format(time)
       cursor.style.left = x(index) + '%'
       dot.style.top = y(totals[index]) + '%'
+      if (preview) return
+      selected = index
       probe.value = String(Math.round(x(index) * 100))
       probe.setAttribute('aria-valuetext', [point.name, distance.textContent, when.textContent + ' UTC', light.textContent].filter(Boolean).join(', '))
       waypoints.querySelector('[aria-pressed=true]')?.setAttribute('aria-pressed', 'false')
       waypoints.querySelector(`[data-sample="${index}"]`)?.setAttribute('aria-pressed', 'true')
     }
 
-    function inspectDistance(fraction: number) {
+    function select(index: number) {
+      inspect(index)
+      onSelect(flight[index])
+    }
+
+    function indexAt(fraction: number) {
       const target = fraction * length
       let lo = 0, hi = flight.length - 1
       while (lo < hi) {
@@ -121,25 +129,28 @@ export function createRouteChart(panel: HTMLElement) {
         else hi = mid
       }
       if (lo > 0 && target - flight[lo - 1].distanceNm < flight[lo].distanceNm - target) lo--
-      inspect(lo)
+      return lo
     }
-    probe.oninput = () => inspectDistance(probe.valueAsNumber / 10000)
+    probe.oninput = () => select(indexAt(probe.valueAsNumber / 10000))
+    // Clicking an already selected distance does not fire an input event.
+    probe.onclick = () => select(selected)
     probe.onkeydown = event => {
       if (event.key === 'Home' || event.key === 'End') {
         event.preventDefault()
-        inspect(event.key === 'Home' ? 0 : flight.length - 1)
+        select(event.key === 'Home' ? 0 : flight.length - 1)
         return
       }
       const delta = { ArrowRight: 1, ArrowLeft: -1, ArrowUp: 1, ArrowDown: -1 }[event.key]
       if (!delta) return
       event.preventDefault()
-      inspect(Math.max(0, Math.min(flight.length - 1, selected + delta)))
+      select(Math.max(0, Math.min(flight.length - 1, selected + delta)))
     }
     probe.onpointermove = event => {
       if (event.pointerType !== 'mouse' || event.buttons) return
       const rect = probe.getBoundingClientRect()
-      inspectDistance((event.clientX - rect.left) / rect.width)
+      inspect(indexAt((event.clientX - rect.left) / rect.width), true)
     }
+    probe.onpointerleave = () => inspect(selected)
     if (samples !== flight) {
       samples = flight
       const buttons = document.createDocumentFragment()
@@ -157,10 +168,13 @@ export function createRouteChart(panel: HTMLElement) {
       if (resetSelection) waypoints.scrollLeft = 0
     }
     drawAxis()
-    waypoints.onclick = event => {
-      const button = (event.target as Element).closest('button')
-      if (button) inspect(Number(button.dataset.sample))
+    plot.onclick = waypoints.onclick = event => {
+      const target = (event.target as Element).closest<HTMLElement>('[data-sample], [data-fraction]')
+      if (!target) return
+      const { sample, fraction } = target.dataset
+      select(sample !== undefined ? Number(sample) : indexAt(Number(fraction)))
     }
     inspect(resetSelection ? 0 : Math.min(selected, flight.length - 1))
+    return flight[selected]
   }
 }

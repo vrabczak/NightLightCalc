@@ -11,7 +11,7 @@ import { defaultCloudLayer, getCloudEffect, type CloudCover, type CloudLayer } f
 import { lightingControls, selectedModel, skyglowNote, type SkyglowReading } from './illuminance-display'
 import { getLorenzLpi, isLorenzCoverage } from './lorenz-atlas'
 import { createRoutePanel } from './route-panel'
-import type { FlightPlan } from './flight-plan'
+import type { FlightPlan, FlightPoint } from './flight-plan'
 import { createObservationChart } from './observation-chart'
 import { createMoonlightCalendar } from './moonlight-calendar'
 import { createDatePicker } from './date-picker'
@@ -46,6 +46,7 @@ let noticeTimer: number | undefined
 let flight: FlightPlan | undefined
 let takeoff: number | undefined
 let seekTakeoff = false
+let passage: FlightPoint | undefined
 
 $('app').innerHTML = `
   <header class="app-header"><div class="header-inner">
@@ -118,8 +119,14 @@ const renderTable = createDataTable($('table-panel'))
 const renderChart = createObservationChart($('chart-panel'), spanMinutes)
 const renderCalendar = createMoonlightCalendar($('calendar-panel'))
 const map = createSkyMap($('map'), point, selectPoint)
-const renderRoute = createRoutePanel($('route-panel'), () => new Date(observationTime()), (plan, departure) => {
-  if (takeoff !== departure) seekTakeoff = departure !== undefined
+const renderRoute = createRoutePanel($('route-panel'), () => new Date(observationTime()), (plan, departure, sample) => {
+  if (takeoff !== departure) {
+    passage = undefined
+    seekTakeoff = departure !== undefined
+  } else if (passage && sample) {
+    // A speed change retimes the same distance only while its selection is active.
+    selectPassage(sample)
+  }
   flight = plan
   takeoff = departure
   if (!flight) map.clearFlight()
@@ -130,9 +137,30 @@ const renderRoute = createRoutePanel($('route-panel'), () => new Date(observatio
   }
   // The reader can finish after the user has already switched to the map.
   if (tab === 'map') renderTime()
-})
+}, selectPassage)
+
+function seekFlightTime(departure: number, utc: number) {
+  seekTakeoff = false
+  const day = midnightUTC(new Date(departure))
+  const nextStart = utc > day + spanMinutes * minute ? midnightUTC(new Date(utc)) : day
+  if (start !== nextStart) {
+    start = nextStart
+    renderTimelineLabels()
+  }
+  offset = Math.floor((utc - start) / minute)
+}
+
+function selectPassage(sample: FlightPoint) {
+  if (takeoff === undefined || passage === sample) return
+  passage = sample
+  const utc = takeoff + Math.round(sample.elapsedMs)
+  seekFlightTime(takeoff, utc)
+  // The timeline is hidden on Trať. Update it without rebuilding the active graph.
+  renderTimelineCursor(new Date(utc))
+}
 
 function observationTime() {
+  if (passage && takeoff !== undefined) return takeoff + Math.round(passage.elapsedMs)
   const utc = start + offset * minute
   // The slider steps in minutes. Preserve GPX seconds in the takeoff minute.
   return tab === 'map' && takeoff !== undefined && utc <= takeoff && takeoff < utc + minute ? takeoff : utc
@@ -149,13 +177,12 @@ function selectPoint(next: MapPoint) {
 function renderTime() {
   if (tab !== 'map' || !flight) return render()
   if (seekTakeoff && takeoff !== undefined) {
-    seekTakeoff = false
+    passage = undefined
     stopPlayback()
-    start = midnightUTC(new Date(takeoff))
-    offset = Math.floor((takeoff - start) / minute)
-    renderTimelineLabels()
+    seekFlightTime(takeoff, takeoff)
   }
-  const elapsed = takeoff === undefined ? undefined : observationTime() - takeoff
+  // Keep the unrounded elapsed time for exact turnpoints and holds.
+  const elapsed = takeoff === undefined ? undefined : passage?.elapsedMs ?? observationTime() - takeoff
   selectPoint(map.showFlight(flight, elapsed))
 }
 
@@ -213,6 +240,21 @@ function renderTimelineLabels() {
   renderDaylightBand()
 }
 
+function renderTimelineCursor(current: Date) {
+  const slider = $<HTMLInputElement>('time-slider')
+  const hour = $<HTMLTimeElement>('selected-hour')
+  const seconds = current.getUTCSeconds() !== 0
+  hour.dateTime = current.toISOString()
+  hour.textContent = hour.dateTime.slice(11, seconds ? 19 : 16)
+  hour.classList.toggle('with-seconds', seconds)
+  $('selected-date').textContent = longDate.format(current)
+  slider.value = String(offset)
+  slider.style.setProperty('--progress', offset / spanMinutes * 100 + '%')
+  slider.setAttribute('aria-valuetext', longDate.format(current) + ', ' + hour.textContent + ' UTC')
+  $<HTMLButtonElement>('prev').disabled = offset === 0
+  $<HTMLButtonElement>('next').disabled = offset === spanMinutes
+}
+
 function render() {
   if (tab === 'route') {
     renderRoute(cloudCover, selectedModel(skyglow), cloudLayer)
@@ -229,7 +271,7 @@ function render() {
   let place = inPrague ? 'Praha, Česko' : 'Vybrané místo'
   $('flight-window').hidden = tab !== 'map' || takeoff === undefined
   if (tab === 'map' && flight && takeoff !== undefined) {
-    const arrival = takeoff + flight.points.at(-1)!.elapsedMs
+    const arrival = takeoff + Math.round(flight.points.at(-1)!.elapsedMs)
     const percent = (utc: number) => Math.min(100, Math.max(0, (utc - start) / (spanMinutes * minute) * 100))
     $('flight-window').style.left = percent(takeoff) + '%'
     $('flight-window').style.width = percent(arrival) - percent(takeoff) + '%'
@@ -239,14 +281,7 @@ function render() {
   }
   $('place').textContent = place
   $('coordinates').innerHTML = coordinates()
-  const slider = $<HTMLInputElement>('time-slider')
-  slider.value = String(offset)
-  slider.style.setProperty('--progress', offset / spanMinutes * 100 + '%')
-  slider.setAttribute('aria-valuetext', longDate.format(current) + ', ' + utcTime(current) + ' UTC')
-  $('selected-hour').textContent = utcTime(current)
-  $('selected-date').textContent = longDate.format(current)
-  $<HTMLButtonElement>('prev').disabled = offset === 0
-  $<HTMLButtonElement>('next').disabled = offset === spanMinutes
+  renderTimelineCursor(current)
   if (tab === 'map') {
     map.setSky(sky, skyglow)
     updateSkyPanels(sky, dayEvents)
@@ -263,6 +298,7 @@ function render() {
 }
 
 function changeTab(next: typeof tab) {
+  const fromRoute = tab === 'route'
   $('observation-scroll').scrollTop = 0
   tab = next
   const hideTimeline = next === 'calendar' || next === 'route'
@@ -280,6 +316,7 @@ function changeTab(next: typeof tab) {
     $(name + '-panel').hidden = !active
   }
   if (next === 'map') map.resize()
+  else if (fromRoute && next !== 'route' && passage) return selectPoint(passage)
   renderTime()
 }
 
@@ -416,12 +453,13 @@ function stopPlayback() {
 
 $('play').onclick = () => {
   if (playback !== undefined) { stopPlayback(); return }
-  if (offset >= spanMinutes) offset = 0
+  if (offset >= spanMinutes) { passage = undefined; offset = 0 }
   $('play').innerHTML = icon('pause', 15)
   $('play').setAttribute('aria-label', 'Pozastavit časovou osu')
   $('play').title = 'Pozastavit časovou osu'
   renderTime()
   playback = window.setInterval(() => {
+    passage = undefined
     offset = Math.min(offset + 5, spanMinutes)
     if (offset >= spanMinutes) stopPlayback()
     renderTime()
@@ -429,6 +467,7 @@ $('play').onclick = () => {
 }
 function setOffset(next: number) {
   stopPlayback()
+  passage = undefined
   offset = Math.max(0, Math.min(next, spanMinutes))
   renderTime()
 }

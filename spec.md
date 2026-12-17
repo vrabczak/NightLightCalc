@@ -29,12 +29,14 @@ Mapa, tabulka, graf i trať v optimistickém modelu vždy používají koeficien
 - Osvětlenost se počítá pro polohu a UTC každého vzorku stejným modelem jako na mapě. Model, oblačnost a základna oblaků jsou společné pro všechny pohledy. Optimistický model používá místní hodnotu záře v každém vzorku. Do načtení celého profilu, při nedostupnosti atlasu nebo mimo jeho pokrytí se označí a zobrazí pouze přirozené světlo.
 - Trať zachovává polohy bodů z GPX. Aplikace neplánuje oblety měst ani kvůli městské záři nemění vzdálenosti nebo časy průletů.
 - Graf měří vzdálenost v NM a osvětlenost v mlx. Popisky otočných bodů odpovídají jejich skutečné vzdálenosti. Při nedostatku místa se na ose vynechají kolidující popisky, všechny body zůstanou dostupné pod grafem. Myš, dotyk, klávesnice i tlačítka umožní odečíst hodnoty včetně km a času UTC.
+- Výběr vzdálenosti v grafu nebo otočného bodu nastaví hlavní osu na stejný okamžik jako údaj **Průlet UTC**. Volba platí i před prvním otevřením mapy. Při přechodu na mapu, tabulku nebo graf se použije poloha vybraného vzorku. Přejetí myší bez kliknutí ukáže dočasný náhled. Překreslení grafu ani načtení atlasu výběr na hlavní ose nemění.
+- Jezdec ukazuje minutu průletu. Aplikace zachová přesný okamžik i uvnitř minuty vzletu, dokud uživatel čas znovu nezmění. Po přeletu půlnoci zůstává na ose den vzletu, pokud se průlet vejde do 36 hodin od začátku tohoto dne. Pozdější průlet posune začátek osy na půlnoc dne průletu v UTC.
 - Nahrání dalšího souboru nahradí předchozí výsledek. Chybné GPX zobrazí zprávu bez starého grafu. GPX se neodesílá na server ani neukládá do trvalého úložiště.
 
 ## Sledování letu v záložce Mapa
 
 - Mapa vykreslí nahranou trať i bez času vzletu. Neplatný čas nebo rozpracovaná změna rychlosti skryje letadlo. Odebrání trati a zahájení nového importu odstraní původní čáru, body i siluetu.
-- První otevření mapy po nahrání nebo změně vzletu nastaví 36hodinovou osu na den vzletu a jezdec na minutu vzletu. V této minutě se pro polohu i osvětlenost použije přesný vzlet včetně sekund. Stejně funguje tlačítko **Vzlet**. Ostatní návraty na mapu zachovají vybraný čas. Nad osou se vyznačí část letu ve zvoleném intervalu.
+- Při prvním otevření mapy po nahrání nebo změně vzletu se použije vybraný průlet, jinak přesný čas vzletu včetně sekund. Tlačítko **Vzlet** vrací osu na den a čas vzletu. Ostatní návraty na mapu zachovají vybraný čas. Nad osou se vyznačí část letu ve zvoleném intervalu.
 - Při změně času na mapě, včetně přehrávání a krokování, se silueta natočí ve směru letu a střed mapy sleduje její polohu. Ruční posun umožní prohlížet okolí až do další změny času. Přiblížení se zachová. Bez trati funguje běžný výběr místa.
 - Souřadnice, místní záře, osvětlenost a údaje o Slunci a Měsíci odpovídají poloze letadla při sledování nebo středu mapy po ručním posunu. Načtení dat atlasu ani změna oblačnosti neposouvají mapu nebo čas.
 

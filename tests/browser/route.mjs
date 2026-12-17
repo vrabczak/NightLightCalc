@@ -17,7 +17,7 @@ async function openRoute(t, options = {}) {
 }
 
 test('untimed legs require takeoff and use the editable average GS only where missing', async t => {
-  const { panel, upload, curve, when } = await openRoute(t)
+  const { page, panel, upload, curve, when } = await openRoute(t)
   await upload(`<gpx version="1.1"><rte>
     <rtept lat="0" lon="0"><name>Start</name></rtept>
     <rtept lat="0" lon="1"><name>OB 1</name></rtept>
@@ -39,6 +39,7 @@ test('untimed legs require takeoff and use the editable average GS only where mi
     await curve.waitFor()
     const arrival = start + degreeNm * (1 / gs + 1 / 150) * 3600000
     assert.ok(Math.abs(Date.parse(await when()) - arrival) < 1000)
+    assert.equal(await page.locator('#selected-hour').getAttribute('datetime'), await when())
     assert.match(await panel.locator('#route-distance').innerText(), /120.*NM.*222.*km/)
   }
   await speed.fill('')
@@ -218,4 +219,88 @@ test('zoom, manual panning and scrubbing keep the aircraft on the same side of t
   assert.ok(await map.locator('.flight-path').evaluate(path => path.getTotalLength() > 0))
   await slider.fill('1366')
   await assertAircraft(page, '0.0000° N, 179.0000° W', 90)
+})
+
+test('selecting a waypoint before opening the map sets the shared UTC timeline across midnight', async t => {
+  const { page, panel, upload, curve, when } = await openRoute(t)
+  await upload(`<gpx><rte>
+    <rtept lat="0" lon="1"><time>2026-12-31T23:50:00Z</time></rtept>
+    <rtept lat="0" lon="2"><name>OB 1</name><time>2027-01-01T00:02:35Z</time></rtept>
+    <rtept lat="1" lon="2"><time>2027-01-01T00:10:00Z</time></rtept>
+  </rte></gpx>`)
+  await curve.waitFor()
+  await panel.getByRole('button', { name: /OB 1/ }).click()
+  const passage = '2027-01-01T00:02:35.000Z'
+  assert.equal(await when(), passage)
+  const slider = page.locator('#time-slider')
+  const hour = page.locator('#selected-hour')
+  assert.equal(await slider.inputValue(), '1442')
+  await panel.locator('.mc-probe').hover({ position: { x: 10, y: 30 } })
+  assert.notEqual(await when(), passage)
+  assert.equal(await hour.getAttribute('datetime'), passage)
+  await page.locator('#table-tab').click()
+  assert.equal(await hour.innerText(), '00:02:35')
+  assert.equal(await page.locator('#selected-date').innerText(), '1. ledna 2027')
+  assert.equal(await page.locator('#coordinates').innerText(), '0.0000° N, 2.0000° E')
+  await page.locator('#map-tab').click()
+  await assertAircraft(page, '0.0000° N, 2.0000° E', 0)
+  await slider.press('ArrowRight')
+  assert.equal(await hour.innerText(), '00:03')
+  await page.locator('#route-tab').click()
+  assert.equal(await when(), passage)
+  await page.locator('#map-tab').click()
+  assert.equal(await hour.innerText(), '00:03')
+  await page.locator('#route-tab').click()
+  await panel.locator('.route-marker span').filter({ hasText: 'OB 1' }).click()
+  await page.locator('#map-tab').click()
+  assert.equal(await hour.getAttribute('datetime'), passage)
+  await page.locator('#flight-start').click()
+  assert.equal(await slider.inputValue(), '1430')
+  await page.locator('#route-tab').click()
+  await panel.locator('.route-grid .mc-tick span').last().click()
+  assert.equal(await hour.getAttribute('datetime'), '2027-01-01T00:10:00.000Z')
+})
+
+test('touch and keyboard distance selections preserve seconds within the takeoff minute', async t => {
+  const { page, panel, upload, curve, when } = await openRoute(t, { hasTouch: true, viewport: { width: 320, height: 640 } })
+  await upload(`<gpx><trk><trkseg>
+    <trkpt lat="0" lon="1"><time>2026-06-02T08:15:10Z</time></trkpt>
+    <trkpt lat="0" lon="3"><time>2026-06-02T08:15:50Z</time></trkpt>
+  </trkseg></trk></gpx>`)
+  await curve.waitFor()
+  const probe = panel.locator('.mc-probe')
+  await probe.tap()
+  const mid = await when()
+  assert.ok(Math.abs(Date.parse(mid) - Date.parse('2026-06-02T08:15:30Z')) < 500)
+  await page.locator('#map-tab').click()
+  const hour = page.locator('#selected-hour')
+  assert.equal(await hour.getAttribute('datetime'), mid)
+  assert.match(await page.locator('#coordinates').innerText(), /1\.99\d+° E|2\.00\d+° E/)
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+  await page.locator('#route-tab').click()
+  await probe.press('End')
+  await page.locator('#map-tab').click()
+  assert.equal(await hour.innerText(), '08:15:50')
+  await assertAircraft(page, '0.0000° N, 3.0000° E', 90)
+  await page.locator('#flight-start').click()
+  assert.equal(await hour.innerText(), '08:15:10')
+  await assertAircraft(page, '0.0000° N, 1.0000° E', 90)
+})
+
+test('a later passage outside the first 36 hours is reachable from the distance graph', async t => {
+  const { page, panel, upload, curve, when } = await openRoute(t)
+  await upload(`<gpx><trk><trkseg>
+    <trkpt lat="0" lon="1"><time>2026-04-04T21:00:00Z</time></trkpt>
+    <trkpt lat="0" lon="3"><time>2026-04-06T21:00:00Z</time></trkpt>
+  </trkseg></trk></gpx>`)
+  await curve.waitFor()
+  await panel.locator('.mc-probe').click()
+  const passage = await when()
+  assert.ok(Math.abs(Date.parse(passage) - Date.parse('2026-04-05T21:00:00Z')) < 5 * 60_000)
+  await page.locator('#chart-tab').click()
+  assert.equal(await page.locator('#selected-hour').getAttribute('datetime'), passage)
+  assert.equal(await page.locator('#start-day').innerText(), '5. dubna 2026')
+  await page.locator('#map-tab').click()
+  await page.locator('#flight-start').click()
+  assert.equal(await page.locator('#start-day').innerText(), '4. dubna 2026')
 })

@@ -10,7 +10,11 @@ import './route.css'
 
 const uploadPrompt = 'Vyberte soubor GPX s tratí nebo záznamem letu. Z Leaflet4Flight se načte i čas vzletu.'
 
-export function createRoutePanel(panel: HTMLElement, current: () => Date, onFlight: (plan?: FlightPlan, takeoff?: number) => void) {
+export function createRoutePanel(
+  panel: HTMLElement, current: () => Date,
+  onFlight: (plan?: FlightPlan, takeoff?: number, sample?: FlightPoint) => void,
+  onSelect: (point: FlightPoint) => void,
+) {
   panel.innerHTML = `
     <div class="route-heading"><h1>Osvětlenost na trati</h1>${lightingControls}</div>
     <article class="route-card">
@@ -40,7 +44,7 @@ export function createRoutePanel(panel: HTMLElement, current: () => Date, onFlig
   const clear = panel.querySelector<HTMLButtonElement>('#clear-route')!
   const summary = panel.querySelector<HTMLElement>('#route-summary')!
   const chart = panel.querySelector<HTMLElement>('.route-chart')!
-  const drawChart = createRouteChart(chart)
+  const drawChart = createRouteChart(chart, onSelect)
   const message = panel.querySelector<HTMLElement>('#route-message')!
   const note = panel.querySelector<HTMLElement>('.skyglow-note')!
   const retry = note.querySelector<HTMLButtonElement>('.skyglow-retry')!
@@ -107,8 +111,9 @@ export function createRoutePanel(panel: HTMLElement, current: () => Date, onFlig
     ).total)
     message.hidden = true
     chart.hidden = false
-    drawChart(flight, totals, start, optimistic && !glows, resetSelection)
+    const sample = drawChart(flight, totals, start, optimistic && !glows, resetSelection)
     resetSelection = false
+    return sample
   }
 
   // Only edits to the flight should reposition the map, never an atlas response.
@@ -124,8 +129,8 @@ export function createRoutePanel(panel: HTMLElement, current: () => Date, onFlig
         takeoff = start
       }
     }
-    onFlight(plan, takeoff)
-    render()
+    const sample = render()
+    onFlight(plan, takeoff, sample)
   }
 
   function updatePlan() {
