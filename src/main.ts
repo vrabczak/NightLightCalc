@@ -10,6 +10,7 @@ import { lorenzSkyglowMlx } from './illuminance'
 import { defaultCloudLayer, getCloudEffect, type CloudCover, type CloudLayer } from './cloud-skyglow'
 import { lightingControls, selectedModel, skyglowNote, type SkyglowReading } from './illuminance-display'
 import { getLorenzLpi, isLorenzCoverage } from './lorenz-atlas'
+import { createRoutePanel } from './route-panel'
 import { createObservationChart } from './observation-chart'
 import { createMoonlightCalendar } from './moonlight-calendar'
 import { createDatePicker } from './date-picker'
@@ -35,7 +36,7 @@ let cloudCover: CloudCover = 'SKC'
 let cloudLayer = defaultCloudLayer
 let skyglow: SkyglowReading = { status: 'off' }
 let skyglowRequest = 0
-const tabs = ['map', 'table', 'chart', 'calendar'] as const
+const tabs = ['map', 'table', 'chart', 'route', 'calendar'] as const
 let tab: (typeof tabs)[number] = 'map'
 let eventKey = ''
 let dayEvents: DayEvents
@@ -49,12 +50,13 @@ $('app').innerHTML = `
       <button id="map-tab" class="tab active" role="tab" aria-selected="true" aria-controls="map-panel">${icon('map')} Mapa</button>
       <button id="table-tab" class="tab" role="tab" aria-selected="false" tabindex="-1" aria-controls="table-panel">${icon('table')} Tabulka</button>
       <button id="chart-tab" class="tab" role="tab" aria-selected="false" tabindex="-1" aria-controls="chart-panel">${icon('chart')} Graf</button>
+      <button id="route-tab" class="tab" role="tab" aria-selected="false" tabindex="-1" aria-controls="route-panel">${icon('route')} Trať</button>
       <button id="calendar-tab" class="tab" role="tab" aria-selected="false" tabindex="-1" aria-controls="calendar-panel">${icon('calendar')} Kalendář</button>
     </nav>
     <div class="header-meta"><span id="network" class="network"><i></i><span></span></span><span class="meta-separator"></span><span class="utc-clock">${icon('clock', 15)}<time id="clock"></time><b>UTC</b></span></div>
   </div></header>
   <main>
-    <div class="overview-heading"><div><h1>Slunce a Měsíc</h1>
+    <div id="overview" class="overview-heading"><div><h1>Slunce a Měsíc</h1>
       <div class="location-line">${icon('pin', 15)}<span id="place"></span><i></i><span class="coordinates" id="coordinates"></span></div>
     </div><div id="interval-control" class="interval-control"><span>Začátek intervalu <b>UTC</b></span>
       <button id="pick-date" type="button" aria-label="Vybrat datum a čas pozorování v UTC">${icon('calendar', 17)}<span id="start-day"></span><span id="compact-day"></span><i></i><span id="start-hour"></span>${icon('chevron', 14)}</button>
@@ -80,6 +82,7 @@ $('app').innerHTML = `
     </section>
     <section id="table-panel" role="tabpanel" aria-labelledby="table-tab" hidden></section>
     <section id="chart-panel" role="tabpanel" aria-labelledby="chart-tab" hidden></section>
+    <section id="route-panel" role="tabpanel" aria-labelledby="route-tab" hidden></section>
     <section id="calendar-panel" role="tabpanel" aria-labelledby="calendar-tab" hidden></section>
     <footer><span>${icon('globe', 14)} Všechny časy jsou uvedeny v UTC.</span><span id="body-key"><i class="legend-dot sun-dot"></i>Slunce<i class="legend-dot moon-dot"></i>Měsíc</span></footer>
     </div>
@@ -108,6 +111,7 @@ function showNotice(message: string) {
 
 const renderTable = createDataTable($('table-panel'))
 const renderChart = createObservationChart($('chart-panel'), spanMinutes)
+const renderRoute = createRoutePanel($('route-panel'), () => new Date(start + offset * minute))
 const renderCalendar = createMoonlightCalendar($('calendar-panel'))
 const map = createSkyMap($('map'), point, next => {
   if (next.lat === point.lat && next.lng === point.lng) return
@@ -167,6 +171,10 @@ function renderTimelineLabels() {
 }
 
 function render() {
+  if (tab === 'route') {
+    renderRoute(cloudCover, selectedModel(skyglow), cloudLayer)
+    return
+  }
   const current = new Date(start + offset * minute)
   const sky = getSky(current, point.lat, point.lng, cloudCover, skyglow.millilux, selectedModel(skyglow), cloudLayer)
   const key = [midnightUTC(current), point.lat, point.lng].join('/')
@@ -203,11 +211,12 @@ function render() {
 function changeTab(next: typeof tab) {
   $('observation-scroll').scrollTop = 0
   tab = next
-  const calendarOpen = next === 'calendar'
-  $('interval-control').hidden = calendarOpen
-  $('timeline').hidden = calendarOpen
-  $('body-key').hidden = calendarOpen || next === 'chart'
-  if (calendarOpen) stopPlayback()
+  const hideTimeline = next === 'calendar' || next === 'route'
+  $('overview').hidden = next === 'route'
+  $('interval-control').hidden = hideTimeline
+  $('timeline').hidden = hideTimeline
+  $('body-key').hidden = hideTimeline || next === 'chart'
+  if (hideTimeline) stopPlayback()
   for (const name of tabs) {
     const active = name === next
     const button = $(name + '-tab')
@@ -231,7 +240,7 @@ for (const select of cloudSelects) {
 }
 
 const modelSelects = document.querySelectorAll<HTMLSelectElement>('.model-control select')
-const skyglowNotes = document.querySelectorAll<HTMLElement>('.skyglow-note')
+const skyglowNotes = document.querySelectorAll<HTMLElement>('#map-panel .skyglow-note, #table-panel .skyglow-note, #chart-panel .skyglow-note')
 const skyglowMessages = {
   off: '',
   loading: 'Načítám záři měst. Zatím je zobrazeno pouze přirozené světlo.',
@@ -288,20 +297,11 @@ for (const note of skyglowNotes) {
 }
 
 const bases = document.querySelectorAll<HTMLInputElement>('.cloud-layer input')
-const scenarios = document.querySelectorAll<HTMLSelectElement>('.cloud-layer select')
 for (const input of bases) {
   input.onkeydown = event => { if (event.key === 'Enter') input.blur() }
   input.onchange = () => {
-    if (input.validity.valid) cloudLayer = { ...cloudLayer, baseFt: input.valueAsNumber }
+    if (input.validity.valid) cloudLayer = { baseFt: input.valueAsNumber }
     for (const other of bases) other.value = String(cloudLayer.baseFt)
-    displaySkyglow()
-  }
-}
-for (const select of scenarios) {
-  select.value = cloudLayer.scenario
-  select.onchange = () => {
-    cloudLayer = { ...cloudLayer, scenario: select.value as CloudLayer['scenario'] }
-    for (const other of scenarios) other.value = cloudLayer.scenario
     displaySkyglow()
   }
 }

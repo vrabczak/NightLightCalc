@@ -2,6 +2,10 @@
 
 Aplikace počítá osvětlenost z polohy, data, času UTC, oblačnosti a zvoleného modelu. Mapa, tabulka a graf vycházejí z jednoho místa. Pro let se místo i čas mění podél trati.
 
+## Vliv oblačnosti na záři okolních sídel
+
+Mapa, tabulka, graf i trať v optimistickém modelu vždy používají koeficienty pro podmínky **za městem**. Odraz a zastínění světla závisí na pokrytí oblohy a výšce základny oblaků (výchozí 2 000 ft AGL). Místní záře za jasna vychází z Lorenzova atlasu pro příslušné souřadnice. Pesimistický model městskou záři vynechává.
+
 ## Vstupní data trati
 
 - Import probíhá v prohlížeči. Přijímá jednu trasu GPX (`rte`), jeden souvislý záznam (`trkseg`) nebo samostatné body (`wpt`) v pořadí souboru. Trasa má přednost před záznamem a doprovodnými body. Limity jsou 10 MiB a 50 000 bodů.
@@ -10,3 +14,17 @@ Aplikace počítá osvětlenost z polohy, data, času UTC, oblačnosti a zvolen�
 - U běžného GPX určují doby přeletu rozdíly časů `time`. Mezi časovými značkami se čas rozdělí podle vzdálenosti. Mimo ně se použije rychlost vůči zemi v uzlech. U úseků bez rychlosti ji uživatel zadá jako průměrnou GS s předvyplněnou hodnotou 100 kt. Musí být kladná. Změna času vzletu posune všechny průlety o stejný interval.
 - Leaflet4Flight ukládá do `rte/extensions/eta` desetinné hodiny. Atribut `etartept` označuje bod číslovaný od nuly. Od jeho času se pro výpočet vzletu odečte doba letu včetně zdržení. Pro každý úsek platí `doba [h] = delay výchozího bodu [h] + délka [NM] / gs cílového bodu [kt]`.
 - Datum z `rte/extensions/date` nebo staršího `tdhHeader/date` je datem vzletu. Čas bez pásma vykládáme jako UTC. Půlnoc je platný čas. Čas i datum mohou v souboru chybět.
+
+## Záložka Trať
+
+- Po otevření záložky se zastaví přehrávání. Ovládání místa a časová osa jsou skryté. Ostatní záložky zachovají svoji polohu a čas.
+- Uživatel může upravit předvyplněné datum a čas vzletu. Chybí-li datum, použije se den aktuálního pozorování v UTC. Chybí-li čas, pole zůstane prázdné. Bez platného data a času se graf nezobrazí.
+- Průměrná GS se nabízí jen v případě potřeby. Prázdná, nulová nebo záporná hodnota zabrání výpočtu. Změna GS zachová vybraný bod a ručně zadaný vzlet.
+- Osvětlenost se počítá pro polohu a UTC každého vzorku stejným modelem jako na mapě. Model, oblačnost a základna oblaků jsou společné pro všechny pohledy. Optimistický model používá místní hodnotu záře v každém vzorku. Do načtení celého profilu, při nedostupnosti atlasu nebo mimo jeho pokrytí se označí a zobrazí pouze přirozené světlo.
+- Trať zachovává polohy bodů z GPX. Aplikace neplánuje oblety měst ani kvůli městské záři nemění vzdálenosti nebo časy průletů.
+- Graf měří vzdálenost v NM a osvětlenost v mlx. Popisky otočných bodů odpovídají jejich skutečné vzdálenosti. Při nedostatku místa se na ose vynechají kolidující popisky, všechny body zůstanou dostupné pod grafem. Myš, dotyk, klávesnice i tlačítka umožní odečíst hodnoty včetně km a času UTC.
+- Nahrání dalšího souboru nahradí předchozí výsledek. Chybné GPX zobrazí zprávu bez starého grafu. GPX se neodesílá na server ani neukládá do trvalého úložiště.
+
+## Nasazení
+
+GitHub Actions spouští testy a produkční sestavení pro všechny větve a tagy kromě jejich smazání. Nahrání artefaktu a nasazení do prostředí `github-pages` proběhne pouze po úspěšném sestavení při změně `refs/heads/main`. Vývojové větve ani tagy o nasazení nežádají.
