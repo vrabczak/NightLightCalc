@@ -29,7 +29,9 @@ Příkaz `npm run test:browser` vyžaduje nainstalovaný Google Chrome. Pro mís
 1. Klikněte na **Nahrát GPX**. Vyberte jednu trasu, souvislý záznam letu nebo soubor se samostatnými body v pořadí letu.
 2. Zkontrolujte **datum a čas vzletu v UTC**. Aplikace čte časové značky GPX i čas z Leaflet4Flight. Je-li ETA svázaná s pozdějším bodem, odvodí z ní vzlet. Čas bez pásma chápe jako UTC. Bez data nabídne den vybraný na mapě. Chybějící čas musíte doplnit.
 3. Pokud se u některého úseku nedá určit doba letu z GPX, objeví se **Průměrná GS (kt)**. Předvyplněných **100 kt** můžete změnit. Tato rychlost platí pouze pro úseky s chybějícími údaji.
-4. V grafu posuňte ukazatel myší, dotykem či šipkami nebo vyberte otočný bod pod grafem. Vodorovná osa udává vzdálenost od vzletu v námořních mílích (NM). Nad grafem najdete také vzdálenost v km, čas průletu a osvětlenost v mlx. Svislá osa je do 1 mlx lineární, výše logaritmická.
+4. V grafu vyberte vzdálenost kliknutím, tažením, dotykem nebo šipkami. Otočný bod můžete vybrat i podle názvu nad grafem nebo tlačítkem pod ním. **Hlavní časová osa se nastaví na čas průletu** a po přepnutí na **Mapu** uvidíte letadlo ve vybraném místě. Přejetí myší bez kliknutí slouží jen k náhledu.
+
+Vodorovná osa udává vzdálenost od vzletu v námořních mílích (NM). Nad grafem najdete také vzdálenost v km, čas průletu v UTC a osvětlenost v mlx. Svislá osa je do 1 mlx lineární, výše logaritmická.
 
 V optimistickém modelu se záře okolí mění podle polohy na trati. Při oblačnosti se stejně jako v ostatních pohledech použijí koeficienty pro podmínky **za městem**. Aplikace zachová průběh trati z GPX. Pokud úsek protíná město, může se v grafu projevit vyšší záře.
 
@@ -37,7 +39,7 @@ Soubor zůstává v prohlížeči. V optimistickém modelu se pro oblasti podél
 
 ## Sledování letu na mapě
 
-Po nahrání GPX přepněte na **Mapu**. Tyrkysová čára ukazuje trať. Jakmile je v záložce **Trať** vyplněný vzlet a potřebná rychlost, mapa se při prvním otevření přesune na začátek letu. Tyrkysový úsek nad časovou osou označuje dobu letu.
+Po nahrání GPX přepněte na **Mapu**. Tyrkysová čára ukazuje trať. Jakmile zadáte vzlet a potřebnou rychlost, mapa se otevře na vybraném místě trati. Pokud jste žádné místo nevybrali, začne u vzletu. Tyrkysový úsek nad časovou osou označuje dobu letu.
 
 Posuňte jezdec nebo spusťte přehrávání. Mapa sleduje letadlo, silueta se natáčí ve směru letu a osvětlenost se přepočítává pro polohu letadla. Před vzletem zůstane letadlo na startu a po příletu v cíli. Tlačítkem **Vzlet** vlevo dole se vrátíte na začátek letu.
 
