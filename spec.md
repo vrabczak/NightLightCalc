@@ -24,3 +24,7 @@ Mapa, tabulka, graf i trať v optimistickém modelu vždy používají koeficien
 - Trať zachovává polohy bodů z GPX. Aplikace neplánuje oblety měst ani kvůli městské záři nemění vzdálenosti nebo časy průletů.
 - Graf měří vzdálenost v NM a osvětlenost v mlx. Popisky otočných bodů odpovídají jejich skutečné vzdálenosti. Při nedostatku místa se na ose vynechají kolidující popisky, všechny body zůstanou dostupné pod grafem. Myš, dotyk, klávesnice i tlačítka umožní odečíst hodnoty včetně km a času UTC.
 - Nahrání dalšího souboru nahradí předchozí výsledek. Chybné GPX zobrazí zprávu bez starého grafu. GPX se neodesílá na server ani neukládá do trvalého úložiště.
+
+## Nasazení
+
+GitHub Actions spouští testy a produkční sestavení pro všechny větve a tagy kromě jejich smazání. Nahrání artefaktu a nasazení do prostředí `github-pages` proběhne pouze po úspěšném sestavení při změně `refs/heads/main`. Vývojové větve ani tagy o nasazení nežádají.

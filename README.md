@@ -39,9 +39,9 @@ Modul [gpx.ts](src/gpx.ts) načte v prohlížeči body trati a rozšíření Lea
 
 ## Nasazení na GitHub Pages
 
-V **Settings → Pages → Build and deployment → Source** vyberte **GitHub Actions**. Pokud prostředí `github-pages` omezuje nasazení podle větví nebo tagů, povolte v něm ty, ze kterých chcete publikovat.
+V **Settings → Pages → Build and deployment → Source** vyberte **GitHub Actions**. Pro nasazení do prostředí `github-pages` stačí povolit větev `main`.
 
-Každý push větve nebo tagu spustí testy a produkční sestavení. Po úspěchu workflow zveřejní obsah `dist/` na stejné adrese. Průběh i odkaz na web najdete v záložce **Actions** v běhu **Deploy to GitHub Pages**.
+Při každém pushi do větve nebo vytvoření tagu proběhnou testy a produkční sestavení. Pouze po úspěšném sestavení větve `main` se obsah `dist/` nahraje a zveřejní. U ostatních větví a tagů má úloha `deploy` stav **Skipped**. Průběh i odkaz na web najdete v záložce **Actions** v běhu **Deploy to GitHub Pages**.
 
 ## Ovládání
 
