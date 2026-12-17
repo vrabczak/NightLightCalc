@@ -20,7 +20,10 @@ function moveMonth(date: Date, count: number) {
   return next
 }
 
-export function createDatePicker(button: HTMLButtonElement, getSelection: () => Date, change: (selection: Date) => void) {
+export function createDatePicker(
+  button: HTMLButtonElement, getSelection: () => { date: Date; isFlight: boolean },
+  change: (selection: Date) => void,
+) {
   const dialog = document.createElement('dialog')
   dialog.className = 'date-picker'
   dialog.setAttribute('aria-labelledby', 'date-picker-heading')
@@ -100,9 +103,12 @@ export function createDatePicker(button: HTMLButtonElement, getSelection: () => 
 
   button.addEventListener('click', () => {
     if (dialog.open) return
-    picked = getSelection()
+    const { date, isFlight } = getSelection()
+    picked = date
     focusDate = new Date(picked)
-    time.value = utcTime(picked)
+    dialog.querySelector('#date-picker-heading')!.textContent = isFlight ? 'Datum a čas vzletu' : 'Datum a čas pozorování'
+    time.step = isFlight ? '1' : '60'
+    time.value = isFlight ? picked.toISOString().slice(11, 19) : utcTime(picked)
     draw()
     dialog.showModal()
     button.setAttribute('aria-expanded', 'true')
@@ -157,9 +163,9 @@ export function createDatePicker(button: HTMLButtonElement, getSelection: () => 
 
   form.addEventListener('submit', (event) => {
     event.preventDefault()
-    const [hour, minute] = time.value.split(':').map(Number)
+    const [hour, minute, second = 0] = time.value.split(':').map(Number)
     const result = new Date(picked)
-    result.setUTCHours(hour, minute, 0, 0)
+    result.setUTCHours(hour, minute, second, 0)
     dialog.close()
     change(result)
   })

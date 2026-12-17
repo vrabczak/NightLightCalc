@@ -164,7 +164,9 @@ h1 { font-size: clamp(29px, 2.45vw, 40px); font-weight: 640; letter-spacing: -.0
 .rise-set > i { width: 1px; height: 12px; background: #383845 }
 .illumination-track { margin-inline: auto 1px; height: 4px; width: clamp(40px, 5vw, 86px); overflow: hidden; border-radius: 3px; background: #353244 }
 .illumination-track i { display: block; height: 100%; border-radius: inherit; background: #af96e1 }
-.timeline { margin-top: 18px; padding: 16px 21px 18px; }
+.timeline { margin-top: 18px; padding: 16px 21px 18px; --progress-color: #a48cd9 }
+.flight-timeline { --progress-color: #67d7e8 }
+.flight-timeline .range-badge { border-color: #325566; color: #90ecf9; background: #132735 }
 .timeline-top, .playback, .timeline-bottom { display: flex; align-items: center }
 .timeline-top { justify-content: space-between; gap: 10px }
 .range-badge { border: 1px solid #3c374f; border-radius: 4px; color: #bcadda; background: #282337; font: 11px var(--mono); padding: 2px 6px; margin-left: 1px }
@@ -187,19 +189,21 @@ h1 { font-size: clamp(29px, 2.45vw, 40px); font-weight: 640; letter-spacing: -.0
 .daylight-band .daylight { background: #70512b; color: #ffdfa3 }
 .daylight-band .night { background: #343351; color: #d3cff6 }
 .slider-rail { position: relative; height: 17px }
-.ruler-lines { position: absolute; inset: 0 var(--rail-inset) 8px; background: repeating-linear-gradient(90deg, #575668 0 1px, transparent 1px calc(100% / var(--span-hours))); opacity: .72 }
+.ruler-lines { position: absolute; inset: 0 var(--rail-inset) 8px; background: repeating-linear-gradient(90deg, #575668 0 1px, transparent 1px calc(100% / 36)); opacity: .72 }
 #time-slider { position: absolute; inset: 0; width: 100%; height: 17px; margin: 0; cursor: pointer; appearance: none; background: transparent }
-#time-slider::-webkit-slider-runnable-track { height: 4px; border-radius: 3px; background: linear-gradient(90deg, #a48cd9 var(--progress), #3b394d var(--progress)) }
+#time-slider::-webkit-slider-runnable-track { height: 4px; border-radius: 3px; background: linear-gradient(90deg, var(--progress-color) var(--progress), #3b394d var(--progress)) }
 #time-slider::-moz-range-track { height: 4px; border-radius: 3px; background: #3b394d }
-#time-slider::-moz-range-progress { height: 4px; background: #a48cd9 }
+#time-slider::-moz-range-progress { height: 4px; background: var(--progress-color) }
 #time-slider::-webkit-slider-thumb { appearance: none; width: 14px; height: 14px; border-radius: 50%; margin-top: -5px; background: #d1bbff; border: 3px solid #9c7cdf; box-shadow: 0 0 0 4px #a48bd31a }
 #time-slider::-moz-range-thumb { width: 9px; height: 9px; border-radius: 50%; background: #d1bbff; border: 3px solid #9c7cdf }
+.flight-timeline #time-slider::-webkit-slider-thumb { background: #c8f7ff; border-color: #3ba5b8 }
+.flight-timeline #time-slider::-moz-range-thumb { background: #c8f7ff; border-color: #3ba5b8 }
 .hour-labels { position: relative; height: 16px; margin-top: 2px; margin-inline: var(--rail-inset) }
 .hour-labels span { position: absolute; transform: translateX(-50%); font: 10px var(--mono); color: #a2a3b8 }
 .hour-labels span:first-child { transform: none; margin-left: -6px }
 .hour-labels span:last-child { transform: translateX(-100%); margin-left: 6px }
 .day-labels { display: flex; margin: 2px var(--rail-inset) 0; overflow: hidden }
-.day-labels span { color: #9293a8; font-size: 10px; text-align: center; line-height: 15px; border-inline-start: 1px solid #383a49 }
+.day-labels span { color: #9293a8; font-size: 10px; text-align: center; line-height: 15px; border-inline-start: 1px solid #383a49; white-space: nowrap; overflow: hidden }
 .day-labels span:first-child { border: 0 }
 footer { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 14px 2px 0; color: #777b90; font-size: 10.5px }
 footer .legend-dot { width: 6px; height: 6px }
@@ -354,10 +358,12 @@ footer .legend-dot { width: 6px; height: 6px }
   #time-slider::-moz-range-thumb { width: 12px; height: 12px }
   .hour-labels { height: 13px; margin-top: -2px; pointer-events: none }
   .hour-labels span { font-size: 10px }
-  .hour-labels span:nth-child(even) { display: none }
   .day-labels { margin-top: 0 }
   .day-labels span { line-height: 13px }
   footer { padding: 12px 10px; font-size: 9px }
+}
+@media (max-width: 740px) {
+  .hour-labels .minor-tick { display: none }
 }
 @media(min-width: 621px) and (max-width: 1080px) {
   .tabs { margin-left: 14px; gap: 2px }

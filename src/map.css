@@ -180,7 +180,6 @@
   font-size: 12px;
 }
 #flight-start:hover { background: #214456 }
-#flight-window { position: absolute; top: 0; height: 4px; background: #67e8f9; border-radius: 2px }
 @media (max-width: 620px) {
   #flight-start { bottom: 16px; left: 7px; padding: 9px; font-size: 11px }
 }

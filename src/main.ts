@@ -15,23 +15,20 @@ import type { FlightPlan, FlightPoint } from './flight-plan'
 import { createObservationChart } from './observation-chart'
 import { createMoonlightCalendar } from './moonlight-calendar'
 import { createDatePicker } from './date-picker'
-import { getDaylightSegments } from './timeline-daylight'
+import { minute } from './chart-time'
+import { renderDaylightBand, renderTimelineCursor, renderTimelineLabels, timelineJump, type Timeline } from './timeline'
 import { icon } from './icons'
 import { elevationGauge, skyCard, updateSkyPanels, utcTime } from './sky-panels'
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T
 const prague = { lat: 50.0755, lng: 14.4378 }
-const spanHours = 36
-const spanMinutes = spanHours * 60
-const minute = 60_000
 const midnightUTC = (date: Date) => new Date(date).setUTCHours(0, 0, 0, 0)
-const formatDate = (options: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat('cs-CZ', { ...options, timeZone: 'UTC' })
-const longDate = formatDate({day:'numeric', month:'long', year:'numeric'})
-const shortDate = formatDate({weekday:'short', day:'numeric', month:'numeric'})
-const compactDate = formatDate({day:'numeric', month:'numeric', year:'numeric'})
 const openedAt = new Date()
-let start = midnightUTC(openedAt)
-let offset = openedAt.getUTCHours() * 60 + openedAt.getUTCMinutes()
+const observation: Timeline = {
+  start: midnightUTC(openedAt), duration: 36 * 60 * minute,
+  offset: (openedAt.getUTCHours() * 60 + openedAt.getUTCMinutes()) * minute, isFlight: false,
+}
+let timeline = observation
 let point: MapPoint = { ...prague }
 let cloudCover: CloudCover = 'SKC'
 let cloudLayer = defaultCloudLayer
@@ -44,8 +41,6 @@ let dayEvents: DayEvents
 let playback: number | undefined
 let noticeTimer: number | undefined
 let flight: FlightPlan | undefined
-let takeoff: number | undefined
-let seekTakeoff = false
 let passage: FlightPoint | undefined
 
 $('app').innerHTML = `
@@ -63,7 +58,7 @@ $('app').innerHTML = `
   <main>
     <div id="overview" class="overview-heading"><div><h1>Slunce a Měsíc</h1>
       <div class="location-line">${icon('pin', 15)}<span id="place"></span><i></i><span class="coordinates" id="coordinates"></span></div>
-    </div><div id="interval-control" class="interval-control"><span>Začátek intervalu <b>UTC</b></span>
+    </div><div id="interval-control" class="interval-control"><span><span id="start-label"></span> <b>UTC</b></span>
       <button id="pick-date" type="button" aria-label="Vybrat datum a čas pozorování v UTC">${icon('calendar', 17)}<span id="start-day"></span><span id="compact-day"></span><i></i><span id="start-hour"></span>${icon('chevron', 14)}</button>
     </div></div>
     <div class="observation-scroll" id="observation-scroll">
@@ -92,16 +87,17 @@ $('app').innerHTML = `
     <section id="calendar-panel" role="tabpanel" aria-labelledby="calendar-tab" hidden></section>
     <footer><span>${icon('globe', 14)} Všechny časy jsou uvedeny v UTC.</span><span id="body-key"><i class="legend-dot sun-dot"></i>Slunce<i class="legend-dot moon-dot"></i>Měsíc</span></footer>
     </div>
-    <section id="timeline" class="timeline" aria-labelledby="timeline-title" style="--span-hours:${spanHours}">
-      <div class="timeline-top"><h2 id="timeline-title">${icon('clock', 20)}Časová osa <span class="range-badge">${spanHours} h</span></h2>
+    <section id="timeline" class="timeline" aria-labelledby="timeline-title">
+      <div class="timeline-top"><h2 id="timeline-title">${icon('clock', 20)}Časová osa <span id="range-badge" class="range-badge"></span></h2>
         <div class="playback"><button id="prev" class="step" title="O hodinu zpět" aria-label="O hodinu zpět">${icon('prev', 15)}</button>
         <button id="play" class="play" aria-label="Přehrát časovou osu" title="Přehrát časovou osu">${icon('play', 15)}</button>
         <button id="next" class="step" title="O hodinu vpřed" aria-label="O hodinu vpřed">${icon('next', 15)}</button><i></i>
-        <button id="now" class="now" title="Nastavit aktuální čas">${icon('now', 15)}Nyní</button></div>
+        <button id="now" class="now" title="Nastavit aktuální čas">${icon('now', 15)}Nyní</button>
+        <button id="flight-end" class="now" title="Přejít na přílet" hidden>${icon('route', 15)}Přílet</button></div>
       </div>
       <div class="timeline-bottom"><div class="selected-time"><div><time id="selected-hour"></time><b>UTC</b></div><span id="selected-date"></span></div>
         <div class="slider-cell"><div id="daylight-band" class="daylight-band" role="img"></div>
-          <div class="slider-rail"><div class="ruler-lines"><span id="flight-window" hidden></span></div><input id="time-slider" type="range" min="0" max="${spanMinutes}" step="1" value="${offset}" aria-label="Čas na ${spanHours}hodinové ose v UTC"></div>
+          <div class="slider-rail"><div class="ruler-lines"></div><input id="time-slider" type="range" min="0"></div>
           <div id="hour-labels" class="hour-labels"></div><div id="day-labels" class="day-labels"></div>
         </div>
       </div>
@@ -116,148 +112,79 @@ function showNotice(message: string) {
 }
 
 const renderTable = createDataTable($('table-panel'))
-const renderChart = createObservationChart($('chart-panel'), spanMinutes)
+const renderChart = createObservationChart($('chart-panel'))
 const renderCalendar = createMoonlightCalendar($('calendar-panel'))
 const map = createSkyMap($('map'), point, selectPoint)
-const renderRoute = createRoutePanel($('route-panel'), () => new Date(observationTime()), (plan, departure, sample) => {
-  if (takeoff !== departure) {
-    passage = undefined
-    seekTakeoff = departure !== undefined
-  } else if (passage && sample) {
-    // A speed change retimes the same distance only while its selection is active.
-    selectPassage(sample)
-  }
-  flight = plan
-  takeoff = departure
-  if (!flight) map.clearFlight()
-  $('flight-start').hidden = departure === undefined
-  if (departure !== undefined) {
-    const clock = new Date(departure).toISOString().slice(11, departure % minute ? 19 : 16)
-    $('flight-start').querySelector('span')!.textContent = 'Vzlet ' + clock
-  }
-  // The reader can finish after the user has already switched to the map.
-  if (tab === 'map') renderTime()
-}, selectPassage)
+const route = createRoutePanel($('route-panel'), () => new Date(observationTime()), updateFlight, selectPassage)
 
-function seekFlightTime(departure: number, utc: number) {
-  seekTakeoff = false
-  const day = midnightUTC(new Date(departure))
-  const nextStart = utc > day + spanMinutes * minute ? midnightUTC(new Date(utc)) : day
-  if (start !== nextStart) {
-    start = nextStart
-    renderTimelineLabels()
+function updateFlight(plan?: FlightPlan, departure?: number, sample?: FlightPoint) {
+  stopPlayback()
+  flight = plan
+  if (!flight) map.clearFlight()
+  if (plan && departure !== undefined) {
+    const duration = Math.max(1, Math.round(plan.points.at(-1)!.elapsedMs))
+    const sameStart = timeline.isFlight && timeline.start === departure
+    // A speed edit retimes the selected route sample. A manual time stays within the new bounds.
+    passage = sameStart && passage ? sample : undefined
+    const elapsed = passage ? Math.round(passage.elapsedMs) : sameStart ? timeline.offset : 0
+    timeline = { start: departure, duration, offset: Math.min(elapsed, duration), isFlight: true }
+  } else {
+    passage = undefined
+    timeline = observation
   }
-  offset = Math.floor((utc - start) / minute)
+  renderTimelineLabels(timeline, point)
+  updateClock()
+  // Reading the file can finish after the user has left the route panel.
+  if (tab !== 'route') renderTime()
 }
 
 function selectPassage(sample: FlightPoint) {
-  if (takeoff === undefined || passage === sample) return
+  if (!timeline.isFlight || passage === sample) return
   passage = sample
-  const utc = takeoff + Math.round(sample.elapsedMs)
-  seekFlightTime(takeoff, utc)
-  // The timeline is hidden on Trať. Update it without rebuilding the active graph.
-  renderTimelineCursor(new Date(utc))
+  timeline.offset = Math.round(sample.elapsedMs)
+  renderTimelineCursor(timeline)
 }
 
 function observationTime() {
-  if (passage && takeoff !== undefined) return takeoff + Math.round(passage.elapsedMs)
-  const utc = start + offset * minute
-  // The slider steps in minutes. Preserve GPX seconds in the takeoff minute.
-  return tab === 'map' && takeoff !== undefined && utc <= takeoff && takeoff < utc + minute ? takeoff : utc
+  return timeline.start + timeline.offset
 }
 
 function selectPoint(next: MapPoint) {
   if (next.lat === point.lat && next.lng === point.lng) return render()
   point = next
-  renderDaylightBand()
+  renderDaylightBand(timeline, point)
   if (skyglow.status === 'off') render()
   else void refreshSkyglow(true)
 }
 
 function renderTime() {
   if (tab !== 'map' || !flight) return render()
-  if (seekTakeoff && takeoff !== undefined) {
-    passage = undefined
-    stopPlayback()
-    seekFlightTime(takeoff, takeoff)
+  // The input uses whole milliseconds. Use exact plan times at turns and landing.
+  let elapsed: number | undefined
+  if (timeline.isFlight) {
+    elapsed = timeline.offset === timeline.duration ? flight.points.at(-1)!.elapsedMs : passage?.elapsedMs ?? timeline.offset
   }
-  // Keep the unrounded elapsed time for exact turnpoints and holds.
-  const elapsed = takeoff === undefined ? undefined : passage?.elapsedMs ?? observationTime() - takeoff
   selectPoint(map.showFlight(flight, elapsed))
 }
 
-$('flight-start').onclick = () => {
-  seekTakeoff = true
-  renderTime()
-}
-createDatePicker($<HTMLButtonElement>('pick-date'), () => new Date(observationTime()), value => {
-  start = midnightUTC(value)
-  renderTimelineLabels()
-  setOffset(value.getUTCHours() * 60 + value.getUTCMinutes())
+$('flight-start').onclick = () => setOffset(0)
+$('flight-end').onclick = () => setOffset(timeline.duration)
+createDatePicker($<HTMLButtonElement>('pick-date'), () => ({
+  date: new Date(timeline.isFlight ? timeline.start : observationTime()), isFlight: timeline.isFlight,
+}), value => {
+  if (timeline.isFlight) return route.setTakeoff(value)
+  observation.start = midnightUTC(value)
+  renderTimelineLabels(timeline, point)
+  setOffset(value.getTime() - observation.start)
 })
 
 function coordinates() {
   return `${Math.abs(point.lat).toFixed(4)}° ${point.lat < 0 ? 'S' : 'N'}<span class="coord-comma">,</span> ${Math.abs(point.lng).toFixed(4)}° ${point.lng < 0 ? 'W' : 'E'}`
 }
 
-function renderDaylightBand() {
-  const end = start + spanMinutes * minute
-  const segments = getDaylightSegments(start, end, point.lat, point.lng)
-  const band = $('daylight-band')
-  const ranges = segments.map(segment => {
-    const from = new Date(segment.start)
-    const to = new Date(segment.end)
-    const label = segment.daylight ? 'Den' : 'Noc'
-    const part = document.createElement('span')
-    part.className = segment.daylight ? 'daylight' : 'night'
-    part.style.width = (segment.end - segment.start) / (end - start) * 100 + '%'
-    part.textContent = label
-    part.title = `${label} · ${shortDate.format(from)} ${utcTime(from)} – ${shortDate.format(to)} ${utcTime(to)} UTC`
-    return part
-  })
-  band.replaceChildren(...ranges)
-  band.setAttribute('aria-label', ranges.map(part => part.title).join('. '))
-}
-
-function renderTimelineLabels() {
-  const first = new Date(start)
-  $('start-day').textContent = longDate.format(first)
-  $('compact-day').textContent = compactDate.format(first)
-  $('start-hour').textContent = utcTime(first)
-  const labels = []
-  for (let hour = 0; hour <= spanHours; hour += 6) {
-    const time = new Date(start + hour * 60 * minute)
-    labels.push(`<span style="left:${hour / spanHours * 100}%">${utcTime(time)}</span>`)
-  }
-  $('hour-labels').innerHTML = labels.join('')
-  const days = []
-  for (let day = start; day < start + spanMinutes * minute; day += 24 * 60 * minute) {
-    const to = Math.min(day + 24 * 60 * minute, start + spanMinutes * minute)
-    const pc = (to - day) / (spanMinutes * minute) * 100
-    days.push(`<span style="width:${pc}%">${shortDate.format(day)}</span>`)
-  }
-  $('day-labels').innerHTML = days.join('')
-  renderDaylightBand()
-}
-
-function renderTimelineCursor(current: Date) {
-  const slider = $<HTMLInputElement>('time-slider')
-  const hour = $<HTMLTimeElement>('selected-hour')
-  const seconds = current.getUTCSeconds() !== 0
-  hour.dateTime = current.toISOString()
-  hour.textContent = hour.dateTime.slice(11, seconds ? 19 : 16)
-  hour.classList.toggle('with-seconds', seconds)
-  $('selected-date').textContent = longDate.format(current)
-  slider.value = String(offset)
-  slider.style.setProperty('--progress', offset / spanMinutes * 100 + '%')
-  slider.setAttribute('aria-valuetext', longDate.format(current) + ', ' + hour.textContent + ' UTC')
-  $<HTMLButtonElement>('prev').disabled = offset === 0
-  $<HTMLButtonElement>('next').disabled = offset === spanMinutes
-}
-
 function render() {
   if (tab === 'route') {
-    renderRoute(cloudCover, selectedModel(skyglow), cloudLayer)
+    route.render(cloudCover, selectedModel(skyglow), cloudLayer)
     return
   }
   const current = new Date(observationTime())
@@ -269,19 +196,12 @@ function render() {
   }
   const inPrague = Math.abs(point.lat - prague.lat) < 0.045 && Math.abs(point.lng - prague.lng) < 0.07
   let place = inPrague ? 'Praha, Česko' : 'Vybrané místo'
-  $('flight-window').hidden = tab !== 'map' || takeoff === undefined
-  if (tab === 'map' && flight && takeoff !== undefined) {
-    const arrival = takeoff + Math.round(flight.points.at(-1)!.elapsedMs)
-    const percent = (utc: number) => Math.min(100, Math.max(0, (utc - start) / (spanMinutes * minute) * 100))
-    $('flight-window').style.left = percent(takeoff) + '%'
-    $('flight-window').style.width = percent(arrival) - percent(takeoff) + '%'
-    if (map.isFollowing()) {
-      place = current.getTime() < takeoff ? 'Před vzletem' : current.getTime() >= arrival ? 'V cíli' : 'Na trati'
-    }
+  if (tab === 'map' && timeline.isFlight && map.isFollowing()) {
+    place = timeline.offset === timeline.duration ? 'V cíli' : 'Na trati'
   }
   $('place').textContent = place
   $('coordinates').innerHTML = coordinates()
-  renderTimelineCursor(current)
+  renderTimelineCursor(timeline)
   if (tab === 'map') {
     map.setSky(sky, skyglow)
     updateSkyPanels(sky, dayEvents)
@@ -291,7 +211,7 @@ function render() {
   } else if (tab === 'table') {
     renderTable(current, point.lat, point.lng, sky, dayEvents, skyglow)
   } else if (tab === 'chart') {
-    renderChart(start, current, point.lat, point.lng, cloudCover, skyglow, cloudLayer)
+    renderChart(timeline.start + timeline.duration / 2, current, point.lat, point.lng, cloudCover, skyglow, cloudLayer)
   } else {
     renderCalendar(current, point.lat, point.lng)
   }
@@ -453,35 +373,48 @@ function stopPlayback() {
 
 $('play').onclick = () => {
   if (playback !== undefined) { stopPlayback(); return }
-  if (offset >= spanMinutes) { passage = undefined; offset = 0 }
+  if (timeline.offset >= timeline.duration) { passage = undefined; timeline.offset = 0 }
   $('play').innerHTML = icon('pause', 15)
   $('play').setAttribute('aria-label', 'Pozastavit časovou osu')
   $('play').title = 'Pozastavit časovou osu'
   renderTime()
+  // Give even a short flight enough frames, and always land exactly at the end.
+  const step = timeline.isFlight ? Math.max(1, Math.ceil(timeline.duration / 120)) : 5 * minute
   playback = window.setInterval(() => {
     passage = undefined
-    offset = Math.min(offset + 5, spanMinutes)
-    if (offset >= spanMinutes) stopPlayback()
+    timeline.offset = Math.min(timeline.offset + step, timeline.duration)
+    if (timeline.offset === timeline.duration) stopPlayback()
     renderTime()
   }, 140)
 }
+
 function setOffset(next: number) {
   stopPlayback()
   passage = undefined
-  offset = Math.max(0, Math.min(next, spanMinutes))
+  timeline.offset = Math.max(0, Math.min(Math.round(next), timeline.duration))
   renderTime()
 }
-$('prev').onclick = () => setOffset(offset - 60)
-$('next').onclick = () => setOffset(offset + 60)
-$<HTMLInputElement>('time-slider').oninput = event => setOffset(Number((event.target as HTMLInputElement).value))
+$('prev').onclick = () => setOffset(timeline.offset - timelineJump(timeline))
+$('next').onclick = () => setOffset(timeline.offset + timelineJump(timeline))
+const slider = $<HTMLInputElement>('time-slider')
+slider.oninput = () => setOffset(slider.valueAsNumber * minute)
+slider.onkeydown = event => {
+  if (!timeline.isFlight) return
+  const step = timeline.duration < 5 * minute ? 1000 : minute
+  const delta = { ArrowRight: step, ArrowUp: step, ArrowLeft: -step, ArrowDown: -step }[event.key]
+  if (!delta) return
+  event.preventDefault()
+  setOffset(timeline.offset + delta)
+}
 $('now').onclick = () => {
   const now = new Date()
+  if (timeline.isFlight) return setOffset(now.getTime() - timeline.start)
   const nowMinute = now.setUTCSeconds(0, 0)
-  if (nowMinute < start || nowMinute > start + spanMinutes * minute) {
-    start = midnightUTC(now)
-    renderTimelineLabels()
+  if (nowMinute < observation.start || nowMinute > observation.start + observation.duration) {
+    observation.start = midnightUTC(now)
+    renderTimelineLabels(timeline, point)
   }
-  setOffset((nowMinute - start) / minute)
+  setOffset(nowMinute - observation.start)
 }
 function updateNetwork() {
   const offline = !navigator.onLine
@@ -493,11 +426,18 @@ function updateNetwork() {
   // Invalidate pending atlas requests too, even if a tile is already cached.
   if (offline && skyglow.status !== 'off') void refreshSkyglow(false)
 }
-function updateClock() { $('clock').textContent = new Date().toISOString().slice(11, 19) }
+function updateClock() {
+  const now = new Date()
+  $('clock').textContent = now.toISOString().slice(11, 19)
+  const elapsed = now.getTime() - timeline.start
+  const outsideFlight = timeline.isFlight && (elapsed < 0 || elapsed > timeline.duration)
+  $('now').hidden = outsideFlight
+  $('flight-end').hidden = !outsideFlight
+}
 window.addEventListener('online', updateNetwork)
 window.addEventListener('offline', updateNetwork)
 updateNetwork()
 updateClock()
 window.setInterval(updateClock, 1000)
-renderTimelineLabels()
+renderTimelineLabels(timeline, point)
 render()

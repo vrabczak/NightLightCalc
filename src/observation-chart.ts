@@ -84,7 +84,7 @@ function drawPlot(plot: HTMLElement, samples: Reading[], grid: string, range: Li
   }
 }
 
-export function createObservationChart(panel: HTMLElement, spanMinutes: number) {
+export function createObservationChart(panel: HTMLElement) {
   panel.innerHTML = `<article class="mc-card" aria-labelledby="mc-title">
     <header class="mc-header">
       <div><h2 id="mc-title">Osvětlenost a elevace Měsíce</h2><time class="mc-time"></time></div>
@@ -110,7 +110,6 @@ export function createObservationChart(panel: HTMLElement, spanMinutes: number) 
   const lightName = panel.querySelector<HTMLElement>('.mc-light-name')!
   const moonLabel = panel.querySelector<HTMLElement>('.mc-moon dd')!
   const buttons = panel.querySelectorAll<HTMLButtonElement>('.mc-ranges button')
-  const halfSpan = spanMinutes * minute / 2
   let midpoint: number, latitude: number, longitude: number, selectedTime: number
   let cloudCover: CloudCover
   let cloudLayer: CloudLayer
@@ -165,10 +164,9 @@ export function createObservationChart(panel: HTMLElement, spanMinutes: number) 
   }
 
   return (
-    intervalStart: number, current: Date, lat: number, lng: number,
+    center: number, current: Date, lat: number, lng: number,
     cover: CloudCover, skyglow: SkyglowReading, layer: CloudLayer,
   ) => {
-    const center = intervalStart + halfSpan
     lightName.textContent = skyglowMissing(skyglow) ? 'Přirozená osvětlenost' : 'Celková osvětlenost'
     const nightChanged = midpoint !== center || latitude !== lat || longitude !== lng
     // The interval midpoint selects the night. The timeline slider only moves
