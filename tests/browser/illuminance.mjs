@@ -1,8 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { gzipSync } from 'node:zlib'
-import { chromium } from 'playwright-core'
-import { createServer } from 'vite'
+import { openTestPage } from './open-page.mjs'
 
 // USNO Circular 171, Figure 3: 1987-05-11 22:15 UT, 58° N, 4° W.
 // https://archive.org/details/DTIC_ADA182110/page/n14/mode/1up
@@ -16,27 +15,6 @@ const observations = [
 async function assertVisibleText(locator, expected) {
   await locator.waitFor({ state: 'visible' })
   assert.equal(await locator.innerText(), expected, locator.toString())
-}
-
-async function openTestPage(t, contextOptions = {}) {
-  const server = await createServer({ server: { host: '127.0.0.1', port: 0, hmr: false } })
-  let browser
-  t.after(async () => {
-    try {
-      await browser?.close()
-    } finally {
-      await server.close()
-    }
-  })
-  await server.listen()
-  browser = await chromium.launch({ channel: 'chrome' })
-  const context = await browser.newContext(contextOptions)
-  const origin = server.resolvedUrls.local[0]
-  await context.route('**/*', route =>
-    new URL(route.request().url()).origin === new URL(origin).origin ? route.continue() : route.abort())
-  const page = await context.newPage()
-  page.setDefaultTimeout(10_000)
-  return { page, origin }
 }
 
 test('timeline spans UTC midnight to the following noon with the current minute selected on load', { timeout: 60_000 }, async t => {
