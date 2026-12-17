@@ -11,6 +11,7 @@ import { defaultCloudLayer, getCloudEffect, type CloudCover, type CloudLayer } f
 import { lightingControls, selectedModel, skyglowNote, type SkyglowReading } from './illuminance-display'
 import { getLorenzLpi, isLorenzCoverage } from './lorenz-atlas'
 import { createRoutePanel } from './route-panel'
+import type { FlightPlan } from './flight-plan'
 import { createObservationChart } from './observation-chart'
 import { createMoonlightCalendar } from './moonlight-calendar'
 import { createDatePicker } from './date-picker'
@@ -42,6 +43,9 @@ let eventKey = ''
 let dayEvents: DayEvents
 let playback: number | undefined
 let noticeTimer: number | undefined
+let flight: FlightPlan | undefined
+let takeoff: number | undefined
+let seekTakeoff = false
 
 $('app').innerHTML = `
   <header class="app-header"><div class="header-inner">
@@ -67,6 +71,7 @@ $('app').innerHTML = `
         <div class="map-heading"><h2><span>${icon('compass', 20)}</span>Azimutální mapa</h2></div>
         <div class="map-content">${elevationGauge('sun')}<div class="map-viewport">
           <div id="map" aria-label="Mapa pozorovacího místa"></div>
+          <button type="button" id="flight-start" hidden title="Vrátit časovou osu na vzlet">${icon('route', 15)}<span></span></button>
           ${lightingControls}
           <div class="map-tools"><div class="zoom-box"><button id="zoom-in" aria-label="Přiblížit mapu" title="Přiblížit">${icon('plus', 16)}</button><button id="zoom-out" aria-label="Oddálit mapu" title="Oddálit">${icon('minus', 16)}</button></div>
           <button type="button" id="geolocate" aria-label="Moje poloha" title="Moje poloha">${icon('locate', 17)}</button></div>
@@ -95,7 +100,7 @@ $('app').innerHTML = `
       </div>
       <div class="timeline-bottom"><div class="selected-time"><div><time id="selected-hour"></time><b>UTC</b></div><span id="selected-date"></span></div>
         <div class="slider-cell"><div id="daylight-band" class="daylight-band" role="img"></div>
-          <div class="slider-rail"><div class="ruler-lines"></div><input id="time-slider" type="range" min="0" max="${spanMinutes}" step="1" value="${offset}" aria-label="Čas na ${spanHours}hodinové ose v UTC"></div>
+          <div class="slider-rail"><div class="ruler-lines"><span id="flight-window" hidden></span></div><input id="time-slider" type="range" min="0" max="${spanMinutes}" step="1" value="${offset}" aria-label="Čas na ${spanHours}hodinové ose v UTC"></div>
           <div id="hour-labels" class="hour-labels"></div><div id="day-labels" class="day-labels"></div>
         </div>
       </div>
@@ -111,16 +116,54 @@ function showNotice(message: string) {
 
 const renderTable = createDataTable($('table-panel'))
 const renderChart = createObservationChart($('chart-panel'), spanMinutes)
-const renderRoute = createRoutePanel($('route-panel'), () => new Date(start + offset * minute))
 const renderCalendar = createMoonlightCalendar($('calendar-panel'))
-const map = createSkyMap($('map'), point, next => {
-  if (next.lat === point.lat && next.lng === point.lng) return
+const map = createSkyMap($('map'), point, selectPoint)
+const renderRoute = createRoutePanel($('route-panel'), () => new Date(observationTime()), (plan, departure) => {
+  if (takeoff !== departure) seekTakeoff = departure !== undefined
+  flight = plan
+  takeoff = departure
+  if (!flight) map.clearFlight()
+  $('flight-start').hidden = departure === undefined
+  if (departure !== undefined) {
+    const clock = new Date(departure).toISOString().slice(11, departure % minute ? 19 : 16)
+    $('flight-start').querySelector('span')!.textContent = 'Vzlet ' + clock
+  }
+  // The reader can finish after the user has already switched to the map.
+  if (tab === 'map') renderTime()
+})
+
+function observationTime() {
+  const utc = start + offset * minute
+  // The slider steps in minutes. Preserve GPX seconds in the takeoff minute.
+  return tab === 'map' && takeoff !== undefined && utc <= takeoff && takeoff < utc + minute ? takeoff : utc
+}
+
+function selectPoint(next: MapPoint) {
+  if (next.lat === point.lat && next.lng === point.lng) return render()
   point = next
   renderDaylightBand()
   if (skyglow.status === 'off') render()
-  else refreshSkyglow(true)
-})
-createDatePicker($<HTMLButtonElement>('pick-date'), () => new Date(start + offset * minute), value => {
+  else void refreshSkyglow(true)
+}
+
+function renderTime() {
+  if (tab !== 'map' || !flight) return render()
+  if (seekTakeoff && takeoff !== undefined) {
+    seekTakeoff = false
+    stopPlayback()
+    start = midnightUTC(new Date(takeoff))
+    offset = Math.floor((takeoff - start) / minute)
+    renderTimelineLabels()
+  }
+  const elapsed = takeoff === undefined ? undefined : observationTime() - takeoff
+  selectPoint(map.showFlight(flight, elapsed))
+}
+
+$('flight-start').onclick = () => {
+  seekTakeoff = true
+  renderTime()
+}
+createDatePicker($<HTMLButtonElement>('pick-date'), () => new Date(observationTime()), value => {
   start = midnightUTC(value)
   renderTimelineLabels()
   setOffset(value.getUTCHours() * 60 + value.getUTCMinutes())
@@ -175,7 +218,7 @@ function render() {
     renderRoute(cloudCover, selectedModel(skyglow), cloudLayer)
     return
   }
-  const current = new Date(start + offset * minute)
+  const current = new Date(observationTime())
   const sky = getSky(current, point.lat, point.lng, cloudCover, skyglow.millilux, selectedModel(skyglow), cloudLayer)
   const key = [midnightUTC(current), point.lat, point.lng].join('/')
   if (key !== eventKey) {
@@ -183,7 +226,18 @@ function render() {
     eventKey = key
   }
   const inPrague = Math.abs(point.lat - prague.lat) < 0.045 && Math.abs(point.lng - prague.lng) < 0.07
-  $('place').textContent = inPrague ? 'Praha, Česko' : 'Vybrané místo'
+  let place = inPrague ? 'Praha, Česko' : 'Vybrané místo'
+  $('flight-window').hidden = tab !== 'map' || takeoff === undefined
+  if (tab === 'map' && flight && takeoff !== undefined) {
+    const arrival = takeoff + flight.points.at(-1)!.elapsedMs
+    const percent = (utc: number) => Math.min(100, Math.max(0, (utc - start) / (spanMinutes * minute) * 100))
+    $('flight-window').style.left = percent(takeoff) + '%'
+    $('flight-window').style.width = percent(arrival) - percent(takeoff) + '%'
+    if (map.isFollowing()) {
+      place = current.getTime() < takeoff ? 'Před vzletem' : current.getTime() >= arrival ? 'V cíli' : 'Na trati'
+    }
+  }
+  $('place').textContent = place
   $('coordinates').innerHTML = coordinates()
   const slider = $<HTMLInputElement>('time-slider')
   slider.value = String(offset)
@@ -226,7 +280,7 @@ function changeTab(next: typeof tab) {
     $(name + '-panel').hidden = !active
   }
   if (next === 'map') map.resize()
-  render()
+  renderTime()
 }
 
 const cloudSelects = document.querySelectorAll<HTMLSelectElement>('.cloud-control select')
@@ -366,17 +420,17 @@ $('play').onclick = () => {
   $('play').innerHTML = icon('pause', 15)
   $('play').setAttribute('aria-label', 'Pozastavit časovou osu')
   $('play').title = 'Pozastavit časovou osu'
-  render()
+  renderTime()
   playback = window.setInterval(() => {
     offset = Math.min(offset + 5, spanMinutes)
     if (offset >= spanMinutes) stopPlayback()
-    render()
+    renderTime()
   }, 140)
 }
 function setOffset(next: number) {
   stopPlayback()
   offset = Math.max(0, Math.min(next, spanMinutes))
-  render()
+  renderTime()
 }
 $('prev').onclick = () => setOffset(offset - 60)
 $('next').onclick = () => setOffset(offset + 60)

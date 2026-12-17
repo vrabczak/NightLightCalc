@@ -64,3 +64,5 @@
   .route-waypoints { padding: 10px 12px }
   .route-waypoints button { padding: 7px 10px; font-size: 11px }
 }
+#clear-route { color: #c7b9f1; font-size: 12px; margin-top: 5px; padding: 3px 0 }
+#clear-route:hover { text-decoration: underline }
