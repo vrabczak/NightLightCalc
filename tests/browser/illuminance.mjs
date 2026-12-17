@@ -163,7 +163,7 @@ test('only the optimistic model adds city skyglow across the map, table and grap
   assert.equal(requests, 1)
 })
 
-test('cloud base and city scenario update the optimistic skyglow across all three views', { timeout: 60_000 }, async t => {
+test('cloud base applies the outside-city factor to the same location in all four views', { timeout: 60_000 }, async t => {
   const { page, origin } = await openTestPage(t, { viewport: { width: 320, height: 640 } })
   let requests = 0
   await page.route(pragueTilePath, route => {
@@ -175,7 +175,7 @@ test('cloud base and city scenario update the optimistic skyglow across all thre
 
   const cover = page.getByRole('combobox', { name: 'Oblačnost' })
   const base = page.getByRole('spinbutton', { name: /Základna.*ft AGL/i })
-  const scenario = page.getByRole('combobox', { name: /Scénář/ })
+  assert.equal(await page.locator('.cloud-layer select').count(), 0)
   const total = page.locator('.map-light summary b')
   await cover.selectOption('OVC')
   assert.equal(await base.count(), 0)
@@ -183,32 +183,38 @@ test('cloud base and city scenario update the optimistic skyglow across all thre
   // Kocifaj et al., Table 1. Outside the city at 2,000 ft the factor is 1.0192.
   await total.filter({ hasText: '40\u00a0mlx' }).waitFor()
   assert.equal(await base.inputValue(), '2000')
-  assert.equal(await scenario.inputValue(), 'outside')
   assert.equal(await page.locator('#map-panel .skyglow-note [role="status"]').textContent(), '')
   assert.equal(await page.locator('.skyglow-note a:visible').count(), 0)
-  await scenario.selectOption('center')
-  await assertVisibleText(total, '560\u00a0mlx')
 
   await page.getByRole('tab', { name: 'Graf' }).click()
   const reading = page.locator('#chart-panel .mc-light dd')
   const curve = page.locator('#chart-panel .mc-curve.mc-light')
-  await assertVisibleText(reading, '560\u00a0mlx')
+  await assertVisibleText(reading, '40\u00a0mlx')
   const original = await curve.getAttribute('points')
   await base.fill('5000')
   await base.blur()
-  await assertVisibleText(reading, '330\u00a0mlx')
+  await assertVisibleText(reading, '110\u00a0mlx')
   assert.notEqual(await curve.getAttribute('points'), original)
 
   await page.getByRole('tab', { name: 'Tabulka' }).click()
   assert.equal(await base.inputValue(), '5000')
   const glow = page.getByRole('row', { name: /Umělá světelná záře/ }).getByRole('cell')
-  await assertVisibleText(glow, '330\u00a0mlx')
-  await scenario.selectOption('outside')
   await assertVisibleText(glow, '110\u00a0mlx')
+
+  await page.getByRole('tab', { name: 'Trať' }).click()
+  const route = page.locator('#route-panel')
+  await route.locator('[type=file]').setInputFiles({
+    name: 'outside.gpx', mimeType: 'application/gpx+xml',
+    buffer: Buffer.from(`<gpx creator="Leaflet4Flight"><rte>
+      <rtept lat="50.0755" lon="14.4378"/><rtept lat="50.2" lon="14.6"/>
+      <extensions><eta etartept="0">23</eta><date>2026-12-09</date></extensions>
+    </rte></gpx>`),
+  })
+  await route.locator('#route-light').filter({ hasText: '110\u00a0mlx' }).waitFor()
+  assert.equal(await base.inputValue(), '5000')
 
   await page.getByRole('tab', { name: 'Mapa' }).click()
   assert.equal(await base.inputValue(), '5000')
-  assert.equal(await scenario.inputValue(), 'outside')
   await assertVisibleText(total, '110\u00a0mlx')
   await base.fill('500')
   await base.press('Enter')

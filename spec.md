@@ -2,6 +2,10 @@
 
 Aplikace počítá osvětlenost z polohy, data, času UTC, oblačnosti a zvoleného modelu. Mapa, tabulka a graf vycházejí z jednoho místa. Pro let se místo i čas mění podél trati.
 
+## Vliv oblačnosti na záři okolních sídel
+
+Mapa, tabulka, graf i trať v optimistickém modelu vždy používají koeficienty pro podmínky **za městem**. Odraz a zastínění světla závisí na pokrytí oblohy a výšce základny oblaků (výchozí 2 000 ft AGL). Místní záře za jasna vychází z Lorenzova atlasu pro příslušné souřadnice. Pesimistický model městskou záři vynechává.
+
 ## Vstupní data trati
 
 - Import probíhá v prohlížeči. Přijímá jednu trasu GPX (`rte`), jeden souvislý záznam (`trkseg`) nebo samostatné body (`wpt`) v pořadí souboru. Trasa má přednost před záznamem a doprovodnými body. Limity jsou 10 MiB a 50 000 bodů.
@@ -16,6 +20,7 @@ Aplikace počítá osvětlenost z polohy, data, času UTC, oblačnosti a zvolen�
 - Po otevření záložky se zastaví přehrávání. Ovládání místa a časová osa jsou skryté. Ostatní záložky zachovají svoji polohu a čas.
 - Uživatel může upravit předvyplněné datum a čas vzletu. Chybí-li datum, použije se den aktuálního pozorování v UTC. Chybí-li čas, pole zůstane prázdné. Bez platného data a času se graf nezobrazí.
 - Průměrná GS se nabízí jen v případě potřeby. Prázdná, nulová nebo záporná hodnota zabrání výpočtu. Změna GS zachová vybraný bod a ručně zadaný vzlet.
-- Osvětlenost se počítá pro polohu a UTC každého vzorku stejným modelem jako na mapě. Model, oblačnost, základna oblaků a scénář jsou společné pro všechny pohledy. Optimistický model používá místní hodnotu záře v každém vzorku. Do načtení celého profilu, při nedostupnosti atlasu nebo mimo jeho pokrytí se označí a zobrazí pouze přirozené světlo.
+- Osvětlenost se počítá pro polohu a UTC každého vzorku stejným modelem jako na mapě. Model, oblačnost a základna oblaků jsou společné pro všechny pohledy. Optimistický model používá místní hodnotu záře v každém vzorku. Do načtení celého profilu, při nedostupnosti atlasu nebo mimo jeho pokrytí se označí a zobrazí pouze přirozené světlo.
+- Trať zachovává polohy bodů z GPX. Aplikace neplánuje oblety měst ani kvůli městské záři nemění vzdálenosti nebo časy průletů.
 - Graf měří vzdálenost v NM a osvětlenost v mlx. Popisky otočných bodů odpovídají jejich skutečné vzdálenosti. Při nedostatku místa se na ose vynechají kolidující popisky, všechny body zůstanou dostupné pod grafem. Myš, dotyk, klávesnice i tlačítka umožní odečíst hodnoty včetně km a času UTC.
 - Nahrání dalšího souboru nahradí předchozí výsledek. Chybné GPX zobrazí zprávu bez starého grafu. GPX se neodesílá na server ani neukládá do trvalého úložiště.
