@@ -39,9 +39,11 @@ Soubor zůstává v prohlížeči. V optimistickém modelu se pro oblasti podél
 
 ## Sledování letu na mapě
 
-Po nahrání GPX přepněte na **Mapu**. Tyrkysová čára ukazuje trať. Jakmile zadáte vzlet a potřebnou rychlost, mapa se otevře na vybraném místě trati. Pokud jste žádné místo nevybrali, začne u vzletu. Tyrkysový úsek nad časovou osou označuje dobu letu.
+Po nahrání GPX přepněte na **Mapu**. Tyrkysová čára ukazuje trať. Jakmile zadáte vzlet a potřebnou rychlost, **hlavní časová osa v Mapě, Tabulce a Grafu pokryje celý let od vzletu do příletu**. Platí to i pro let přes půlnoc. Mapa se otevře na vybraném místě trati nebo u vzletu.
 
-Posuňte jezdec nebo spusťte přehrávání. Mapa sleduje letadlo, silueta se natáčí ve směru letu a osvětlenost se přepočítává pro polohu letadla. Před vzletem zůstane letadlo na startu a po příletu v cíli. Tlačítkem **Vzlet** vlevo dole se vrátíte na začátek letu.
+Datum a čas vzletu můžete změnit v záložce **Trať** nebo přes **Vzlet** vpravo nahoře. Změna posune začátek i konec osy a vrátí jezdec na vzlet. Při změně průměrné GS se přepočítá přílet i čas vybraného bodu na trati. Pokud jste čas nastavili přímo na ose, zůstane zachovaný nejvýše do nového příletu.
+
+Posuňte jezdec nebo spusťte přehrávání. Mapa sleduje letadlo, silueta se natáčí ve směru letu a osvětlenost se přepočítává pro polohu letadla. Přehrávání se zastaví v cíli. Tlačítkem **Vzlet** vlevo dole se vrátíte na začátek letu. Když aktuální čas leží mimo let, zobrazí se u přehrávání tlačítko **Přílet**. Během letu můžete zvolit **Nyní**.
 
 Mapu můžete přiblížit i ručně posunout. Při další změně času se opět vycentruje na letadlo a zachová přiblížení. Chcete-li sledování ukončit, v záložce **Trať** zvolte **Odebrat trať**.
 
@@ -63,9 +65,9 @@ Při každém pushi do větve nebo vytvoření tagu proběhnou testy a produkčn
 - V **optimistickém** modelu při FEW, SCT, BKN nebo OVC nastavíte **Základnu** oblačnosti ve stopách nad zemí (výchozí **2 000 ft AGL**). Výšku potvrďte klávesou Enter nebo opuštěním pole. Mapa, tabulka, graf i trať používají stejnou výšku a počítají odraz a zastínění světla okolních sídel pro podmínky **za městem**.
 - Symboly obíhají kolem zaměřovače podle azimutu měřeného od geografického severu po směru hodinových ručiček. Postranní stupnice ukazují elevaci vůči obzoru. Kliknutím na pásmo **Rozbřesk a soumrak** zobrazíte časy pro vybraný den.
 - Osvětlená část měsíčního symbolu ukazuje fázi ve zvoleném čase. Při poklesu tělesa pod obzor jeho symbol ztmavne.
-- Časová osa začíná v 00:00 UTC vybraného dne a končí ve 12:00 UTC následujícího dne. Zlatý pruh označuje den od východu do západu Slunce ve vybraném místě, fialový označuje noc. Po otevření je jezdec na aktuální minutě. Kliknutím na **Začátek intervalu** zvolíte datum a čas pozorování. Posuvník mění čas po minutách, šipky po hodinách. Tlačítko **Nyní** vrátí jezdec na aktuální čas.
+- Bez platného letového plánu nebo po odebrání trati se používá 36hodinová osa od 00:00 UTC vybraného dne do 12:00 UTC následujícího dne. Zlatý pruh označuje den od východu do západu Slunce ve vybraném místě, fialový označuje noc. Po otevření je jezdec na aktuální minutě. Kliknutím na **Začátek intervalu** zvolíte datum a čas pozorování. Posuvník mění čas po minutách, šipky po hodinách. Tlačítko **Nyní** vrátí jezdec na aktuální čas.
 - Záložka **Tabulka** uvádí osvětlenost podle zdroje, polohu těles, měsíční fázi a časy událostí pro stejné místo a okamžik. Všechny časy v aplikaci používají UTC.
-- Záložka **Graf** ukazuje celkovou osvětlenost a elevaci Měsíce od západu Slunce do následujícího východu. Zobrazenou noc určuje střed časové osy, tedy 18:00 UTC vybraného dne. Pokud střed připadá na den, graf zobrazí nadcházející noc. Jezdec a přehrávání posouvají zvýrazněný čas v této noci. Před západem zůstane zvýraznění na levém okraji grafu, po východu na pravém. Jednotlivé minuty můžete odečítat také přímo v grafu myší, dotykem nebo šipkami.
+- Záložka **Graf** ukazuje celkovou osvětlenost a elevaci Měsíce od západu Slunce do následujícího východu. Zobrazenou noc určuje střed časové osy, tedy polovina doby letu nebo 18:00 UTC vybraného dne na běžné ose. Pokud střed připadá na den, graf zobrazí nadcházející noc. Jezdec a přehrávání posouvají zvýrazněný čas v této noci. Před západem zůstane zvýraznění na levém okraji grafu, po východu na pravém. Jednotlivé minuty můžete odečítat také přímo v grafu myší, dotykem nebo šipkami.
 - Volba **Do 5 mlx** zvětší slabé světlo. Levá osa je od 0 do 1 mlx lineární, s ryskou na 0,2 mlx, a nad 1 mlx logaritmická. Pravá osa udává elevaci ve stupních. Zlatý pruh nad grafem označuje dobu nad 5 mlx. Tlačítko **Celý rozsah** zobrazí celý průběh osvětlenosti za danou noc.
 - V záložce **Kalendář** zvolíte měsíc a rok. První hodnota každého dne hodnotí měsíční svit od půlnoci do východu Slunce, druhá od západu Slunce do půlnoci. Skóre 0–100 % vychází z podílu daného úseku, kdy je Měsíc nad obzorem, a z osvětlené části jeho kotouče.
 - Na úzkém telefonu zůstává časová osa u spodního okraje mapy, tabulky a grafu. Ke kartám Slunce a Měsíce se dostanete přes **Podrobnosti** pod mapou nebo tahem vzhůru po boční stupnici.

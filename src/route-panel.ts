@@ -196,11 +196,20 @@ export function createRoutePanel(
   date.oninput = () => { dateEdited = true; updateFlight() }
   speed.oninput = updatePlan
   retry.onclick = () => { atlas = 'idle'; render() }
-  return (nextCover: CloudCover, nextModel: IlluminanceModel, nextLayer: CloudLayer) => {
-    cover = nextCover
-    model = nextModel
-    layer = nextLayer
-    if (model === 'pessimistic' && atlas === 'loading') atlas = 'idle'
-    render()
+  return {
+    setTakeoff(value: Date) {
+      dateEdited = timeEdited = true
+      date.value = value.toISOString().slice(0, 10)
+      time.step = value.getUTCSeconds() ? '1' : '60'
+      time.value = value.toISOString().slice(11, 19)
+      updateFlight()
+    },
+    render(nextCover: CloudCover, nextModel: IlluminanceModel, nextLayer: CloudLayer) {
+      cover = nextCover
+      model = nextModel
+      layer = nextLayer
+      if (model === 'pessimistic' && atlas === 'loading') atlas = 'idle'
+      render()
+    },
   }
 }
