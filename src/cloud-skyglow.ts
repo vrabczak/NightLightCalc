@@ -3,24 +3,23 @@ export const cloudCoverOktas = { SKC: 0, FEW: 1.5, SCT: 3.5, BKN: 6, OVC: 8 } as
 export type CloudCover = keyof typeof cloudCoverOktas
 
 // Kocifaj, Falchi & Kundracik (2025), Table 1, Žilina, AOD 0.1.
-// E_v (horizontal illuminance), overcast / clear. These are ratios of the
-// entire artificial component, including both reflection and screening.
+// Outside the city, one city diameter beyond its edge. The overcast / clear
+// ratio for horizontal illuminance includes both reflection and screening.
 // https://doi.org/10.1073/pnas.2508001122
 const overcast = [
-  { meters: 300,  center: 16.8, edge: 12.2, outside: 0.4 },
-  { meters: 1000, center: 11.1, edge: 9.9,  outside: 1.8 },
-  { meters: 2000, center: 5.8,  edge: 6.3,  outside: 3.9 },
-  { meters: 4000, center: 2.6,  edge: 3.1,  outside: 5.0 },
+  { meters: 300,  ratio: 0.4 },
+  { meters: 1000, ratio: 1.8 },
+  { meters: 2000, ratio: 3.9 },
+  { meters: 4000, ratio: 5.0 },
 ] as const
 
 export interface CloudLayer {
   readonly baseFt: number
-  readonly scenario: 'center' | 'edge' | 'outside'
 }
 
-export const defaultCloudLayer: CloudLayer = { baseFt: 2000, scenario: 'outside' }
+export const defaultCloudLayer: CloudLayer = { baseFt: 2000 }
 
-export function getCloudEffect(cover: CloudCover, { baseFt, scenario } = defaultCloudLayer) {
+export function getCloudEffect(cover: CloudCover, { baseFt } = defaultCloudLayer) {
   if (cover === 'SKC') return { factor: 1, limitMeters: null }
 
   // Interpolate only between tabulated heights. Flag either limit for the UI.
@@ -31,7 +30,7 @@ export function getCloudEffect(cover: CloudCover, { baseFt, scenario } = default
   const low = overcast[upper - 1]
   const high = overcast[upper]
   const weight = (height - low.meters) / (high.meters - low.meters)
-  const ratio = low[scenario] + weight * (high[scenario] - low[scenario])
+  const ratio = low.ratio + weight * (high.ratio - low.ratio)
 
   // Single-layer flux approximation, Zhang et al., Eq. 2, applied to the
   // artificial component. METAR coverage stands in for cloud fraction.

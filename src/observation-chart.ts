@@ -2,7 +2,7 @@ import { getSky } from './astronomy'
 import { bindChartProbe, minute, shortDate, stamp } from './chart-time'
 import type { CloudLayer } from './cloud-skyglow'
 import type { CloudCover, IlluminanceModel } from './illuminance'
-import { lightingControls, formatIlluminance, selectedModel, skyglowNote, skyglowMissing, type SkyglowReading } from './illuminance-display'
+import { lightCoordinate, lightingControls, formatIlluminance, selectedModel, skyglowNote, skyglowMissing, type SkyglowReading } from './illuminance-display'
 import { getObservationNight, type ObservationNight } from './observation-night'
 import { angle, utcTime } from './sky-panels'
 import './moon-chart.css'
@@ -21,11 +21,6 @@ function timeGrid({ sunset, sunrise }: ObservationNight) {
     return `<div class="mc-tick" style="left:${25 * i}%" title="${stamp(time)}">
       <span>${utcTime(date)}<small>${shortDate.format(date)}</small>${event ? `<small>${event}</small>` : ''}</span></div>`
   }).join('')
-}
-
-// A linear first millilux includes zero and joins the logarithmic range at 1.
-function lightCoordinate(value: number) {
-  return value <= 1 ? value : 1 + Math.log(value)
 }
 
 // Show time spent above the detail range separately from the curve at 5 mlx.

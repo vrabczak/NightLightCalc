@@ -27,13 +27,6 @@ export const skyglowNote = `<div class="skyglow-note" hidden>
     <label title="Výška základny oblačnosti ve stopách nad zemí"><span>Základna</span>
       <input type="number" inputmode="numeric" min="1" required value="${defaultCloudLayer.baseFt}"> ft AGL
     </label>
-    <label title="Poloha vůči městu ve studii pro Žilinu. Za městem znamená jeden průměr města od okraje."><span>Scénář</span>
-      <select>
-        <option value="center">centrum města</option>
-        <option value="edge">okraj města</option>
-        <option value="outside">za městem</option>
-      </select>
-    </label>
   </div>
   <span role="status"></span> <button type="button" class="skyglow-retry" hidden>Zkusit znovu</button>
   <a class="atlas-link" href="https://djlorenz.github.io/astronomy/lp/" target="_blank" rel="noopener noreferrer">Atlas Davida Lorenze (${LORENZ_ATLAS_YEAR})</a>
@@ -59,10 +52,15 @@ export function sourceReadout(key: keyof Illuminance, illuminance: Illuminance, 
 const decimal = new Intl.NumberFormat('cs-CZ', { minimumSignificantDigits: 2, maximumSignificantDigits: 2 })
 const hundredths = new Intl.NumberFormat('cs-CZ', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 
-export function formatIlluminance(millilux: number): string {
+export function formatIlluminance(millilux: number, keepMillilux = false): string {
   if (millilux < 0.01) return '0\u00a0mlx'
-  const inLux = millilux >= 1000
+  const inLux = !keepMillilux && millilux >= 1000
   const value = inLux ? millilux / 1000 : millilux
   const formatter = millilux < 0.1 ? hundredths : decimal
   return `${formatter.format(value)}\u00a0${inLux ? 'lx' : 'mlx'}`
+}
+
+// A linear first millilux includes zero and joins the logarithmic range at 1.
+export function lightCoordinate(value: number) {
+  return value <= 1 ? value : 1 + Math.log(value)
 }
