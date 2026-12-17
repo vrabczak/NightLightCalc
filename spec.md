@@ -15,6 +15,12 @@ Mapa, tabulka, graf i trať v optimistickém modelu vždy používají koeficien
 - Leaflet4Flight ukládá do `rte/extensions/eta` desetinné hodiny. Atribut `etartept` označuje bod číslovaný od nuly. Od jeho času se pro výpočet vzletu odečte doba letu včetně zdržení. Pro každý úsek platí `doba [h] = delay výchozího bodu [h] + délka [NM] / gs cílového bodu [kt]`.
 - Datum z `rte/extensions/date` nebo staršího `tdhHeader/date` je datem vzletu. Čas bez pásma vykládáme jako UTC. Půlnoc je platný čas. Čas i datum mohou v souboru chybět.
 
+## Poloha letadla na trati
+
+- Pro čas od vzletu se v původním plánu vyhledá příslušný úsek včetně nepojmenovaných bodů záznamu. Po odečtení zdržení odpovídá podíl uplynulého času podílu délky oblouku hlavní kružnice.
+- Směr pohybu se měří od zeměpisného severu po směru hodinových ručiček. Během zdržení letadlo zůstává v bodě a míří k následujícímu odlišnému bodu. Před vzletem zůstává na začátku, po příletu v cíli s posledním příletovým směrem.
+- Pro vykreslení se dlouhé oblouky rozdělí na kratší úseky. Trať i poloha letadla používají při překročení 180. poledníku spojitou zeměpisnou délku. Původní souřadnice zůstávají zachované pro výpočty osvětlenosti.
+
 ## Záložka Trať
 
 - Po otevření záložky se zastaví přehrávání. Ovládání místa a časová osa jsou skryté. Ostatní záložky zachovají svoji polohu a čas.

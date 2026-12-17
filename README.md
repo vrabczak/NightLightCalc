@@ -35,7 +35,7 @@ V optimistickém modelu se záře okolí mění podle polohy na trati. Při obla
 
 Soubor zůstává v prohlížeči. V optimistickém modelu se pro oblasti podél trati stahují dlaždice Lorenzova atlasu. Osvětlenost se počítá pro vodorovnou plochu u hladiny moře. Výšku z GPX model nezohledňuje.
 
-Modul [gpx.ts](src/gpx.ts) načte v prohlížeči body trati a rozšíření Leaflet4Flight. [flight-plan.ts](src/flight-plan.ts) určí vzdálenosti v NM, dobu letu a případný čas vzletu. Pravidla pro časové značky, rychlosti a zdržení popisuje [specifikace](spec.md). Výpočty včetně přeletu půlnoci ověřuje `npm test`, čtení XML ověřuje `npm run test:browser`.
+Modul [gpx.ts](src/gpx.ts) načte v prohlížeči body trati a rozšíření Leaflet4Flight. [flight-plan.ts](src/flight-plan.ts) určí vzdálenosti v NM, dobu letu a případný čas vzletu. Funkce `flightPath` zachová všechny body GPX a `flightPosition` pro čas od vzletu vypočítá polohu letadla, směr letu a uletěnou vzdálenost. Pravidla pro časové značky, rychlosti a zdržení popisuje [specifikace](spec.md). Výpočty včetně přeletu půlnoci a změny zeměpisné délky přes 180° ověřuje `npm test`, čtení XML ověřuje `npm run test:browser`.
 
 ## Nasazení na GitHub Pages
 

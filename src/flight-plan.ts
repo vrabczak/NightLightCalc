@@ -6,23 +6,28 @@ const hour = 3_600_000
 
 type Position = { lat: number; lng: number }
 export type FlightPoint = Position & { name: string; distanceNm: number; elapsedMs: number }
+type PlannedPoint = FlightPoint & { delayMs: number; mapLng: number }
 export type FlightPlan = {
-  points: (FlightPoint & { delayMs: number })[]
+  points: PlannedPoint[]
   usesSpeed: boolean
   date?: string
   time?: string
 }
 
+// Keep the line and aircraft in the same Leaflet world across the date line.
+const unwrap = (lng: number, near: number) => lng + 360 * Math.round((near - lng) / 360)
+
 function distanceNm(a: Position, b: Position) {
   const h = Math.sin((b.lat - a.lat) * rad / 2) ** 2 +
     Math.cos(a.lat * rad) * Math.cos(b.lat * rad) * Math.sin((b.lng - a.lng) * rad / 2) ** 2
-  return 2 * earthRadiusNm * Math.asin(Math.min(1, Math.sqrt(h)))
+  const distance = 2 * earthRadiusNm * Math.asin(Math.min(1, Math.sqrt(h)))
+  return distance < 1e-9 ? 0 : distance // Includes equivalent longitudes at ±180°.
 }
 
 // Standard GPX timestamps bracket any untimed points between them. Outside
 // those intervals, Leaflet4Flight puts the GS on the *destination* of each leg.
 export function planFlight({ points: source, date, eta }: GpxRoute, speedKt: number): FlightPlan {
-  const points: FlightPlan['points'] = []
+  const points: PlannedPoint[] = []
   let distance = 0, elapsed = 0, usesSpeed = false
   let firstTime: number | undefined
   let anchor = -1
@@ -40,7 +45,8 @@ export function planFlight({ points: source, date, eta }: GpxRoute, speedKt: num
       }
     }
     const { lat, lng, name, time } = point
-    points.push({ lat, lng, name, distanceNm: distance, elapsedMs: elapsed, delayMs: point.delayHours * hour })
+    const mapLng = i ? unwrap(lng, points[i - 1].mapLng) : lng
+    points.push({ lat, lng, mapLng, name, distanceNm: distance, elapsedMs: elapsed, delayMs: point.delayHours * hour })
     if (time === undefined) continue
     if (anchor < 0) firstTime = time - elapsed
     else {
@@ -89,6 +95,61 @@ function between(a: FlightPoint, b: FlightPoint, distance: number): FlightPoint 
   }
 }
 
+/** Keep every GPX vertex and subdivide long arcs, bounding additional points on large tracks. */
+export function flightPath({ points }: FlightPlan): Position[] {
+  const stride = Math.max(10, points.at(-1)!.distanceNm / 50_000)
+  const path = [{ lat: points[0].lat, lng: points[0].mapLng }]
+  for (let i = 1; i < points.length; i++) {
+    const a = points[i - 1], b = points[i]
+    const length = b.distanceNm - a.distanceNm
+    const count = Math.ceil(length / stride)
+    for (let j = 1; j < count; j++) {
+      const { lat, lng } = between(a, b, a.distanceNm + length * j / count)
+      path.push({ lat, lng: unwrap(lng, a.mapLng) })
+    }
+    path.push({ lat: b.lat, lng: b.mapLng })
+  }
+  return path
+}
+
+function departureMs(a: PlannedPoint, b: PlannedPoint) {
+  const afterHold = a.elapsedMs + a.delayMs
+  return afterHold <= b.elapsedMs ? afterHold : a.elapsedMs
+}
+
+function bearingTo(a: Position, b: Position) {
+  const delta = (b.lng - a.lng) % 360 * rad
+  const east = Math.sin(delta) * Math.cos(b.lat * rad)
+  const north = Math.cos(a.lat * rad) * Math.sin(b.lat * rad) -
+    Math.sin(a.lat * rad) * Math.cos(b.lat * rad) * Math.cos(delta)
+  return Math.atan2(east, north) / rad
+}
+
+/** Unwrapped longitude and course clockwise from true north at the given time since takeoff. */
+export function flightPosition({ points }: FlightPlan, elapsedMs: number) {
+  function first(match: (point: FlightPoint) => boolean) {
+    let low = 0, high = points.length
+    while (low < high) {
+      const mid = Math.floor((low + high) / 2)
+      if (match(points[mid])) high = mid
+      else low = mid + 1
+    }
+    return low
+  }
+  const time = Math.max(0, elapsedMs)
+  const current = points[first(p => p.elapsedMs > time) - 1]
+  // Skip repeated fixes during holds. At the destination use the final inbound leg.
+  const length = points.at(-1)!.distanceNm
+  const end = first(p => p.distanceNm > current.distanceNm || p.distanceNm === length)
+  const a = points[end - 1], b = points[end]
+  const departure = departureMs(a, b)
+  const fraction = time >= b.elapsedMs ? 1 : Math.max(0, (time - departure) / (b.elapsedMs - departure))
+  const point = fraction === 0 ? a : fraction === 1 ? b :
+    between(a, b, a.distanceNm + fraction * (b.distanceNm - a.distanceNm))
+  const course = fraction < 0.5 ? bearingTo(point, b) : bearingTo(point, a) + 180
+  return { lat: point.lat, lng: unwrap(point.lng, a.mapLng), bearing: (course + 360) % 360, distanceNm: point.distanceNm }
+}
+
 // Include the exact turnpoints as well as a regular distance grid. A delay
 // contributes time at the same distance, before the next leg starts.
 export function sampleFlight(plan: FlightPlan, steps = 600): FlightPoint[] {
@@ -99,9 +160,9 @@ export function sampleFlight(plan: FlightPlan, steps = 600): FlightPoint[] {
   for (let i = 1; i < points.length; i++) {
     let a = points[i - 1]
     const b = points[i]
-    const delay = a.delayMs
-    if (delay > 0 && a.elapsedMs + delay <= b.elapsedMs) {
-      a = { ...a, elapsedMs: a.elapsedMs + delay, name: '' }
+    const departure = departureMs(a, b)
+    if (departure > a.elapsedMs) {
+      a = { ...a, elapsedMs: departure, name: '' }
       samples.push(a)
     }
     while (grid < steps && length * grid / steps < b.distanceNm) {
