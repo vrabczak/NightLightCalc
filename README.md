@@ -24,6 +24,10 @@ Příkaz `npm test` v Node.js 22.6 nebo novějším ověří výpočet a formát
 
 Příkaz `npm run test:browser` vyžaduje nainstalovaný Google Chrome. Pro místo a čas z obrázku 3 ověří v mapě, tabulce i grafu **61 mlx** při jasné obloze a **20 mlx** při oblačnosti OVC. Původní program pro jasnou oblohu uváděl 60,0 mlx, po dosazení poloh ze SunCalcu vychází 60,54 mlx. [USNO Circular 171, obrázek 3](https://archive.org/details/DTIC_ADA182110/page/n14/mode/1up)
 
+## Zpracování GPX
+
+Modul [gpx.ts](src/gpx.ts) načte v prohlížeči body trati a rozšíření Leaflet4Flight. [flight-plan.ts](src/flight-plan.ts) určí vzdálenosti v NM, dobu letu a případný čas vzletu. Úseky bez časů a rychlosti vyžadují průměrnou GS (výchozí hodnota 100 kt). Pravidla pro časové značky, rychlosti a zdržení popisuje [specifikace](spec.md). Výpočty včetně přeletu půlnoci ověřuje `npm test`, čtení XML ověřuje `npm run test:browser`.
+
 ## Nasazení na GitHub Pages
 
 V **Settings → Pages → Build and deployment → Source** vyberte **GitHub Actions**. Pokud prostředí `github-pages` omezuje nasazení podle větví nebo tagů, povolte v něm ty, ze kterých chcete publikovat.
