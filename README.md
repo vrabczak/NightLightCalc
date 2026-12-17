@@ -26,7 +26,7 @@ Příkaz `npm run test:browser` vyžaduje nainstalovaný Google Chrome. Pro mís
 
 ## Zpracování GPX
 
-Modul [gpx.ts](src/gpx.ts) načte v prohlížeči body trati a rozšíření Leaflet4Flight. [flight-plan.ts](src/flight-plan.ts) určí vzdálenosti v NM, dobu letu a případný čas vzletu. Pravidla pro časové značky, rychlosti a zdržení popisuje [specifikace](spec.md). Výpočty včetně přeletu půlnoci ověřuje `npm test`, čtení XML ověřuje `npm run test:browser`.
+Modul [gpx.ts](src/gpx.ts) načte v prohlížeči body trati a rozšíření Leaflet4Flight. [flight-plan.ts](src/flight-plan.ts) určí vzdálenosti v NM, dobu letu a případný čas vzletu. Úseky bez časů a rychlosti vyžadují průměrnou GS (výchozí hodnota 100 kt). Pravidla pro časové značky, rychlosti a zdržení popisuje [specifikace](spec.md). Výpočty včetně přeletu půlnoci ověřuje `npm test`, čtení XML ověřuje `npm run test:browser`.
 
 ## Nasazení na GitHub Pages
 

@@ -53,3 +53,13 @@ test('zero distance, decreasing times and zero fallback speed are rejected', () 
   assert.throws(() => planFlight({ points: [point(1, { time: 1000 }), point(2, { time: 0 })] }, 100))
   assert.throws(() => planFlight({ points: [point(1), point(2)] }, 0))
 })
+
+test('average GS fills only missing legs and leaves the supplied speeds intact', () => {
+  const route = { points: [point(0), point(1), point(2, { speedKt: 150 })], eta: { hours: 22.5, index: 0 } }
+  for (const speed of [100, 120]) {
+    const plan = planFlight(route, speed)
+    assert.equal(plan.time, '22:30:00')
+    assert.equal(plan.usesSpeed, true)
+    assert.ok(Math.abs(plan.points[2].elapsedMs / hour - equatorDegree * (1 / speed + 1 / 150)) < 1e-8)
+  }
+})

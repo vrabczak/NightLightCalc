@@ -19,6 +19,11 @@ test('Leaflet4Flight imports the route ETA independently of point extensions', a
         <extensions><eta etartept="1">0</eta><date>2026-12-17</date></extensions>
       </rte>
     </gpx>`)
+  const partial = await parse(`<gpx creator="Leaflet4Flight"><rte>
+    <extensions><eta etartept="0">22.5</eta></extensions>
+    <rtept lat="0" lon="0"/><rtept lat="1" lon="1"/>
+  </rte></gpx>`)
+  assert.equal(partial.points[1].speedKt, undefined)
   assert.equal(route.name, 'LeafletRoute')
   assert.deepEqual(route.eta, { hours: 0, index: 1 })
   assert.equal(route.date, '2026-12-17')

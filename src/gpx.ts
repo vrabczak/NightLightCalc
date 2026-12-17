@@ -66,7 +66,6 @@ export function parseGpx(xml: string): GpxRoute {
 
   const extensions = child(routes[0], 'extensions')
   const anchor = child(extensions, 'eta')
-  const leaflet = root.getAttribute('creator')?.toLowerCase() === 'leaflet4flight' || !!anchor
   const date = (child(extensions, 'date') ?? child(child(extensions, 'tdhHeader'), 'date'))?.textContent.trim()
   if (date && !validDate(date)) throw new Error('Neplatné datum trati v GPX.')
   let eta
@@ -89,8 +88,8 @@ export function parseGpx(xml: string): GpxRoute {
     const time = stamp ? pointTime(stamp.textContent.trim()) : undefined
     if (time !== undefined && !Number.isFinite(time)) throw new Error(`Neplatný čas bodu ${i + 1} v GPX.`)
     const data = child(node, 'extensions')
-    const gs = child(data, 'gs')
-    const speedKt = gs ? decimal(gs.textContent) : leaflet ? 100 : undefined
+    const gs = child(data, 'gs')?.textContent.trim()
+    const speedKt = gs ? decimal(gs) : undefined
     const delayHours = decimal(child(data, 'delay')?.textContent ?? '0')
     if (speedKt !== undefined && (!Number.isFinite(speedKt) || speedKt <= 0)) throw new Error(`Neplatná rychlost u bodu ${i + 1} v GPX.`)
     if (!Number.isFinite(delayHours) || delayHours < 0) throw new Error(`Neplatné zdržení u bodu ${i + 1} v GPX.`)
