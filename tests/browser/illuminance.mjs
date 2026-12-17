@@ -190,8 +190,8 @@ test('cloud base and city scenario update the optimistic skyglow across all thre
   await assertVisibleText(total, '560\u00a0mlx')
 
   await page.getByRole('tab', { name: 'Graf' }).click()
-  const reading = page.locator('.mc-light dd')
-  const curve = page.locator('.mc-curve.mc-light')
+  const reading = page.locator('#chart-panel .mc-light dd')
+  const curve = page.locator('#chart-panel .mc-curve.mc-light')
   await assertVisibleText(reading, '560\u00a0mlx')
   const original = await curve.getAttribute('points')
   await base.fill('5000')
@@ -236,7 +236,7 @@ test('going offline resets every model selector even with a cached atlas tile', 
   await map.locator('.map-light summary').click()
 
   const selectors = await page.locator('.model-control select').all()
-  assert.equal(selectors.length, 3)
+  assert.equal(selectors.length, 4)
   for (const offline of [true, false]) {
     await page.context().setOffline(offline)
     await page.locator('#network').filter({ hasText: offline ? 'Offline' : 'Online' }).waitFor()

@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "vite",
     "test": "node --experimental-strip-types --test",
-    "test:browser": "node --test tests/browser/gpx.mjs tests/browser/illuminance.mjs tests/browser/pwa-update.mjs",
+    "test:browser": "node --test tests/browser/gpx.mjs tests/browser/route.mjs tests/browser/illuminance.mjs tests/browser/pwa-update.mjs",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview"
   },

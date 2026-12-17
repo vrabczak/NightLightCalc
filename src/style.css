@@ -265,12 +265,14 @@ footer .legend-dot { width: 6px; height: 6px }
   #pick-date .icon { width: 13px }
   #start-hour { font-size: 10px }
   .observation-scroll {
+    grid-row: 2;
     display: block;
     overflow-y: auto;
     overscroll-behavior-y: contain;
     container-type: size;
     min-height: 0;
   }
+  #overview[hidden] + .observation-scroll { grid-row: 1 / -1 }
   .map-layout { display: block }
   .map-card { height: 100cqh; position: relative; border: 0; border-radius: 0 }
   .map-content { position: relative }
@@ -312,7 +314,7 @@ footer .legend-dot { width: 6px; height: 6px }
   #twilight-details { left: 8px; bottom: 55px }
   #notice { left: 8px; bottom: 55px; max-width: calc(100% - 16px) }
   .sky-cards { gap: 8px; padding: 10px 8px 0 }
-  #table-panel, #chart-panel { padding: 9px 8px 0 }
+  #table-panel, #chart-panel, #route-panel { padding: 9px 8px 0 }
   .sky-card { padding: 12px 10px 0; min-height: 165px }
   .card-visual { width: 89px; height: 89px; top: -17px; right: -15px }
   .card-heading { gap: 6px }
@@ -356,24 +358,24 @@ footer .legend-dot { width: 6px; height: 6px }
   .day-labels span { line-height: 13px }
   footer { padding: 12px 10px; font-size: 9px }
 }
-@media(min-width: 621px) and (max-width: 900px) {
+@media(min-width: 621px) and (max-width: 1080px) {
   .tabs { margin-left: 14px; gap: 2px }
   .tab { gap: 5px; padding-inline: 9px; white-space: nowrap }
 }
-@media(min-width: 621px) and (max-width: 760px) {
+@media(min-width: 621px) and (max-width: 940px) {
   .brand { gap: 6px; font-size: 17px }
   .brand-icon { width: 30px; height: 30px }
   .header-meta { gap: 7px }
   .header-meta .meta-separator, .utc-clock > svg { display: none }
   .header-meta .network span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) }
 }
-@media(min-width: 621px) and (max-width: 690px) {
+@media(min-width: 621px) and (max-width: 800px) {
   .tab .icon { display: none }
 }
-@media(max-width: 500px) {
+@media(max-width: 575px) {
   .brand-name { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) }
 }
-@media(max-width: 420px) {
+@media(max-width: 460px) {
   .tab .icon { display: none }
 }
 @media(max-width: 365px) {

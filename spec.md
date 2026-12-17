@@ -10,3 +10,12 @@ Aplikace počítá osvětlenost z polohy, data, času UTC, oblačnosti a zvolen�
 - U běžného GPX určují doby přeletu rozdíly časů `time`. Mezi časovými značkami se čas rozdělí podle vzdálenosti. Mimo ně se použije rychlost vůči zemi v uzlech. U úseků bez rychlosti ji uživatel zadá jako průměrnou GS s předvyplněnou hodnotou 100 kt. Musí být kladná. Změna času vzletu posune všechny průlety o stejný interval.
 - Leaflet4Flight ukládá do `rte/extensions/eta` desetinné hodiny. Atribut `etartept` označuje bod číslovaný od nuly. Od jeho času se pro výpočet vzletu odečte doba letu včetně zdržení. Pro každý úsek platí `doba [h] = delay výchozího bodu [h] + délka [NM] / gs cílového bodu [kt]`.
 - Datum z `rte/extensions/date` nebo staršího `tdhHeader/date` je datem vzletu. Čas bez pásma vykládáme jako UTC. Půlnoc je platný čas. Čas i datum mohou v souboru chybět.
+
+## Záložka Trať
+
+- Po otevření záložky se zastaví přehrávání. Ovládání místa a časová osa jsou skryté. Ostatní záložky zachovají svoji polohu a čas.
+- Uživatel může upravit předvyplněné datum a čas vzletu. Chybí-li datum, použije se den aktuálního pozorování v UTC. Chybí-li čas, pole zůstane prázdné. Bez platného data a času se graf nezobrazí.
+- Průměrná GS se nabízí jen v případě potřeby. Prázdná, nulová nebo záporná hodnota zabrání výpočtu. Změna GS zachová vybraný bod a ručně zadaný vzlet.
+- Osvětlenost se počítá pro polohu a UTC každého vzorku stejným modelem jako na mapě. Model, oblačnost, základna oblaků a scénář jsou společné pro všechny pohledy. Optimistický model používá místní hodnotu záře v každém vzorku. Do načtení celého profilu, při nedostupnosti atlasu nebo mimo jeho pokrytí se označí a zobrazí pouze přirozené světlo.
+- Graf měří vzdálenost v NM a osvětlenost v mlx. Popisky otočných bodů odpovídají jejich skutečné vzdálenosti. Při nedostatku místa se na ose vynechají kolidující popisky, všechny body zůstanou dostupné pod grafem. Myš, dotyk, klávesnice i tlačítka umožní odečíst hodnoty včetně km a času UTC.
+- Nahrání dalšího souboru nahradí předchozí výsledek. Chybné GPX zobrazí zprávu bez starého grafu. GPX se neodesílá na server ani neukládá do trvalého úložiště.
