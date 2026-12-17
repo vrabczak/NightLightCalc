@@ -5,6 +5,8 @@ import type { Position, Sky } from './astronomy'
 import { lightSources, skyglowMissing, sourceReadout, type SkyglowReading } from './illuminance-display'
 import { LORENZ_ATLAS_YEAR } from './lorenz-atlas'
 import { lunarShadowPath } from './moon-phase'
+import { createFlightLayer } from './flight-map'
+import type { FlightPlan } from './flight-plan'
 import 'leaflet/dist/leaflet.css'
 import './map.css'
 
@@ -349,10 +351,12 @@ export function createSkyMap(element: HTMLElement, initial: MapPoint, onSelect: 
   const map = L.map(element, {
     center: initial, zoom: 12, minZoom: 2, maxZoom: 17, zoomControl: false,
     attributionControl: true, zoomAnimation: false, fadeAnimation: false,
-    doubleClickZoom: false, worldCopyJump: true,
+    // Keep the continuous GPX line in view when dragging over the date line.
+    doubleClickZoom: false,
   })
   map.attributionControl.setPrefix(false)
   addMapLayers(map)
+  const flight = createFlightLayer(map)
   const overlay = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
   overlay.setAttribute('class', 'sky-orbit')
   overlay.setAttribute('aria-hidden', 'true')
@@ -390,9 +394,11 @@ export function createSkyMap(element: HTMLElement, initial: MapPoint, onSelect: 
   const observer = new ResizeObserver(resize)
   observer.observe(element)
   let selected = initial
+  let positioningFlight = false
   map.on('click', event => map.panTo(event.latlng, { animate: false }))
   map.on('moveend', () => {
-    const { lat, lng } = map.getCenter().wrap()
+    if (positioningFlight) return
+    const { lat, lng } = (flight.centeredAircraft() ?? map.getCenter()).wrap()
     // Leaflet rounds the pixel origin when resizing or zooming. Keep the
     // selected coordinates exact while the crosshair occupies the same pixel.
     if (map.project(selected).distanceTo(map.project({ lat, lng })) < 0.75) return
@@ -400,6 +406,18 @@ export function createSkyMap(element: HTMLElement, initial: MapPoint, onSelect: 
     onSelect(selected)
   })
   return {
+    showFlight(plan: FlightPlan, elapsedMs?: number) {
+      // Programmatic moves select the exact GPX position, not a rounded map pixel.
+      positioningFlight = true
+      try {
+        selected = flight.show(plan, elapsedMs) ?? map.getCenter().wrap()
+        return selected
+      } finally {
+        positioningFlight = false
+      }
+    },
+    clearFlight: flight.clear,
+    isFollowing: () => !!flight.centeredAircraft(),
     setSky(next: Sky, skyglow: SkyglowReading) {
       sky = next
       naturalOnly.hidden = !skyglowMissing(skyglow)
@@ -412,7 +430,10 @@ export function createSkyMap(element: HTMLElement, initial: MapPoint, onSelect: 
       map.panTo(point, { animate: false })
       onSelect(point)
     },
-    zoomBy(delta: number) { map.setZoom(map.getZoom() + delta) },
+    zoomBy(delta: number) {
+      const center = flight.centeredAircraft() ?? map.getCenter()
+      map.setView(center, map.getZoom() + delta, { animate: false })
+    },
     resize,
     destroy() { observer.disconnect(); lightTag.remove(); overlay.remove(); map.remove() },
   }

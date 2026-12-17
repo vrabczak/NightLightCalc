@@ -1,5 +1,5 @@
 import { defaultCloudLayer, getCloudEffect, type CloudCover, type CloudLayer } from './cloud-skyglow'
-import { planFlight, sampleFlight, type FlightPoint } from './flight-plan'
+import { planFlight, sampleFlight, type FlightPlan, type FlightPoint } from './flight-plan'
 import { parseGpx, MAX_GPX_BYTES, type GpxRoute } from './gpx'
 import { icon } from './icons'
 import { getIlluminance, lorenzSkyglowMlx, type IlluminanceModel } from './illuminance'
@@ -8,7 +8,9 @@ import { getLorenzLpi, isLorenzCoverage } from './lorenz-atlas'
 import { createRouteChart, nauticalMiles } from './route-chart'
 import './route.css'
 
-export function createRoutePanel(panel: HTMLElement, current: () => Date) {
+const uploadPrompt = 'Vyberte soubor GPX s tratí nebo záznamem letu. Z Leaflet4Flight se načte i čas vzletu.'
+
+export function createRoutePanel(panel: HTMLElement, current: () => Date, onFlight: (plan?: FlightPlan, takeoff?: number) => void) {
   panel.innerHTML = `
     <div class="route-heading"><h1>Osvětlenost na trati</h1>${lightingControls}</div>
     <article class="route-card">
@@ -16,14 +18,16 @@ export function createRoutePanel(panel: HTMLElement, current: () => Date) {
         <label class="route-upload">${icon('route')} Nahrát GPX
           <input type="file" accept=".gpx,application/gpx+xml" aria-label="Nahrát GPX">
         </label>
-        <div class="route-info" hidden><strong id="route-name"></strong><small id="route-summary"></small></div>
+        <div class="route-info" hidden><strong id="route-name"></strong><small id="route-summary"></small>
+          <button type="button" id="clear-route">Odebrat trať</button>
+        </div>
         <div class="route-inputs" hidden>
           <label>Datum vzletu<input type="date" required></label>
           <label>Čas vzletu (UTC)<input type="time" required></label>
           <label title="Rychlost vůči zemi pro úseky bez údajů o čase a rychlosti">Průměrná GS (kt)<input id="route-speed" type="number" min="0.01" step="any" value="100" required></label>
         </div>
       </div>
-      <p id="route-message" role="status">Vyberte soubor GPX s tratí nebo záznamem letu. Z Leaflet4Flight se načte i čas vzletu.</p>
+      <p id="route-message" role="status">${uploadPrompt}</p>
       ${skyglowNote}
       <div class="route-chart" hidden></div>
     </article>`
@@ -33,6 +37,7 @@ export function createRoutePanel(panel: HTMLElement, current: () => Date) {
   const speed = panel.querySelector<HTMLInputElement>('#route-speed')!
   const inputs = panel.querySelector<HTMLElement>('.route-inputs')!
   const info = panel.querySelector<HTMLElement>('.route-info')!
+  const clear = panel.querySelector<HTMLButtonElement>('#clear-route')!
   const summary = panel.querySelector<HTMLElement>('#route-summary')!
   const chart = panel.querySelector<HTMLElement>('.route-chart')!
   const drawChart = createRouteChart(chart)
@@ -40,7 +45,9 @@ export function createRoutePanel(panel: HTMLElement, current: () => Date) {
   const note = panel.querySelector<HTMLElement>('.skyglow-note')!
   const retry = note.querySelector<HTMLButtonElement>('.skyglow-retry')!
   let route: GpxRoute | undefined
+  let plan: FlightPlan | undefined
   let flight: FlightPoint[] = []
+  let takeoff: number | undefined
   let model: IlluminanceModel = 'pessimistic'
   let cover: CloudCover = 'SKC'
   let layer: CloudLayer = defaultCloudLayer
@@ -76,16 +83,8 @@ export function createRoutePanel(panel: HTMLElement, current: () => Date) {
   }
 
   function render() {
-    if (!flight.length) return
-    if (!date.validity.valid || !time.validity.valid) {
-      clearChart('Pro zobrazení grafu zadejte datum a čas vzletu v UTC.')
-      return
-    }
-    const start = date.valueAsNumber + time.valueAsNumber
-    if (!Number.isFinite(new Date(start + flight.at(-1)!.elapsedMs).getTime())) {
-      clearChart('Datum příletu je mimo rozsah kalendáře.')
-      return
-    }
+    const start = takeoff
+    if (start === undefined || !flight.length) return
     const optimistic = model === 'optimistic'
     if (optimistic && atlas === 'idle') {
       if (flight.some(p => !isLorenzCoverage(p.lat))) atlas = 'outside'
@@ -112,6 +111,23 @@ export function createRoutePanel(panel: HTMLElement, current: () => Date) {
     resetSelection = false
   }
 
+  // Only edits to the flight should reposition the map, never an atlas response.
+  function updateFlight() {
+    takeoff = undefined
+    if (flight.length) {
+      const start = date.valueAsNumber + time.valueAsNumber
+      if (!date.validity.valid || !time.validity.valid) {
+        clearChart('Pro zobrazení grafu zadejte datum a čas vzletu v UTC.')
+      } else if (!Number.isFinite(new Date(start + flight.at(-1)!.elapsedMs).getTime())) {
+        clearChart('Datum příletu je mimo rozsah kalendáře.')
+      } else {
+        takeoff = start
+      }
+    }
+    onFlight(plan, takeoff)
+    render()
+  }
+
   function updatePlan() {
     if (!route) return
     flight = []
@@ -119,7 +135,7 @@ export function createRoutePanel(panel: HTMLElement, current: () => Date) {
     atlas = 'idle'
     summary.textContent = ''
     try {
-      const plan = planFlight(route, speed.validity.valid ? speed.valueAsNumber : NaN)
+      plan = planFlight(route, speed.validity.valid ? speed.valueAsNumber : NaN)
       info.hidden = inputs.hidden = false
       speed.parentElement!.hidden = !plan.usesSpeed
       if (!dateEdited && plan.date) date.value = plan.date
@@ -131,18 +147,29 @@ export function createRoutePanel(panel: HTMLElement, current: () => Date) {
       const minutes = Math.round(last.elapsedMs / 60_000)
       summary.textContent = `${nauticalMiles(last.distanceNm)} · ${Math.floor(minutes / 60)} h ${minutes % 60} min`
       flight = sampleFlight(plan)
-      render()
     } catch (error) {
+      // An incomplete speed edit invalidates timing but leaves the GPX line intact.
       clearChart(error instanceof Error ? error.message : 'Trať se nepodařilo zpracovat.')
     }
+    updateFlight()
   }
 
+  function resetRoute() {
+    route = plan = glows = takeoff = undefined
+    flight = []
+    info.hidden = inputs.hidden = true
+    onFlight()
+  }
+  clear.onclick = () => {
+    resetRoute()
+    file.value = ''
+    clearChart(uploadPrompt)
+    file.focus()
+  }
   file.onchange = async () => {
     const source = file.files?.[0]
     if (!source) return
-    route = undefined
-    flight = []
-    info.hidden = inputs.hidden = true
+    resetRoute()
     clearChart('Načítám trať…')
     try {
       if (source.size > MAX_GPX_BYTES) throw new Error('Soubor GPX smí mít nejvýše 10 MB.')
@@ -160,8 +187,8 @@ export function createRoutePanel(panel: HTMLElement, current: () => Date) {
       if (file.files?.[0] === source) clearChart(error instanceof Error ? error.message : 'Soubor nelze načíst.')
     }
   }
-  time.oninput = () => { timeEdited = true; render() }
-  date.oninput = () => { dateEdited = true; render() }
+  time.oninput = () => { timeEdited = true; updateFlight() }
+  date.oninput = () => { dateEdited = true; updateFlight() }
   speed.oninput = updatePlan
   retry.onclick = () => { atlas = 'idle'; render() }
   return (nextCover: CloudCover, nextModel: IlluminanceModel, nextLayer: CloudLayer) => {

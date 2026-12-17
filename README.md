@@ -35,7 +35,15 @@ V optimistickém modelu se záře okolí mění podle polohy na trati. Při obla
 
 Soubor zůstává v prohlížeči. V optimistickém modelu se pro oblasti podél trati stahují dlaždice Lorenzova atlasu. Osvětlenost se počítá pro vodorovnou plochu u hladiny moře. Výšku z GPX model nezohledňuje.
 
-Modul [gpx.ts](src/gpx.ts) načte v prohlížeči body trati a rozšíření Leaflet4Flight. [flight-plan.ts](src/flight-plan.ts) určí vzdálenosti v NM, dobu letu a případný čas vzletu. Pravidla pro časové značky, rychlosti a zdržení popisuje [specifikace](spec.md). Výpočty včetně přeletu půlnoci ověřuje `npm test`, čtení XML ověřuje `npm run test:browser`.
+## Sledování letu na mapě
+
+Po nahrání GPX přepněte na **Mapu**. Tyrkysová čára ukazuje trať. Jakmile je v záložce **Trať** vyplněný vzlet a potřebná rychlost, mapa se při prvním otevření přesune na začátek letu. Tyrkysový úsek nad časovou osou označuje dobu letu.
+
+Posuňte jezdec nebo spusťte přehrávání. Mapa sleduje letadlo, silueta se natáčí ve směru letu a osvětlenost se přepočítává pro polohu letadla. Před vzletem zůstane letadlo na startu a po příletu v cíli. Tlačítkem **Vzlet** vlevo dole se vrátíte na začátek letu.
+
+Mapu můžete přiblížit i ručně posunout. Při další změně času se opět vycentruje na letadlo a zachová přiblížení. Chcete-li sledování ukončit, v záložce **Trať** zvolte **Odebrat trať**.
+
+Modul [gpx.ts](src/gpx.ts) načte v prohlížeči body trati a rozšíření Leaflet4Flight. [flight-plan.ts](src/flight-plan.ts) určí vzdálenosti v NM, dobu letu a případný čas vzletu. Funkce `flightPath` zachová všechny body GPX a `flightPosition` pro čas od vzletu vypočítá polohu letadla, směr letu a uletěnou vzdálenost. Pravidla pro časové značky, rychlosti a zdržení popisuje [specifikace](spec.md). Výpočty ověřuje `npm test`, čtení XML a sledování letu včetně přeletu půlnoci a 180. poledníku ověřuje `npm run test:browser`.
 
 ## Nasazení na GitHub Pages
 
