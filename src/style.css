@@ -302,7 +302,6 @@ footer .legend-dot { width: 6px; height: 6px }
   .map-tools button { width: 34px; height: 32px }
   .map-viewport > .lighting-controls { inset-inline: 5px }
   .skyglow-note { padding: 5px 10px }
-  .cloud-layer { gap: 5px 10px }
   .cloud-layer input { width: 73px }
   .map-card:has(.cloud-layer:not([hidden])) { min-height: 426px }
   #geolocate { width: 35px; height: 34px }
@@ -379,9 +378,6 @@ footer .legend-dot { width: 6px; height: 6px }
   .tab .icon { display: none }
 }
 @media(max-width: 365px) {
-  .cloud-layer label { display: grid; grid-auto-flow: column; row-gap: 2px }
-  .cloud-layer label > span { grid-area: 1 / 1 / 2 / 3 }
-  .cloud-layer :is(input, select) { grid-row: 2 }
   .map-viewport .lighting-controls .cloud-control { padding-left: 0 }
   .lighting-controls .cloud-control > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) }
   .header-inner { padding-inline: 8px }

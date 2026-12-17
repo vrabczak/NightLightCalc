@@ -27,13 +27,6 @@ export const skyglowNote = `<div class="skyglow-note" hidden>
     <label title="Výška základny oblačnosti ve stopách nad zemí"><span>Základna</span>
       <input type="number" inputmode="numeric" min="1" required value="${defaultCloudLayer.baseFt}"> ft AGL
     </label>
-    <label title="Poloha vůči městu ve studii pro Žilinu. Za městem znamená jeden průměr města od okraje."><span>Scénář</span>
-      <select>
-        <option value="center">centrum města</option>
-        <option value="edge">okraj města</option>
-        <option value="outside">za městem</option>
-      </select>
-    </label>
   </div>
   <span role="status"></span> <button type="button" class="skyglow-retry" hidden>Zkusit znovu</button>
   <a class="atlas-link" href="https://djlorenz.github.io/astronomy/lp/" target="_blank" rel="noopener noreferrer">Atlas Davida Lorenze (${LORENZ_ATLAS_YEAR})</a>

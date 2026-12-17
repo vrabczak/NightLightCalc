@@ -31,6 +31,8 @@ Příkaz `npm run test:browser` vyžaduje nainstalovaný Google Chrome. Pro mís
 3. Pokud se u některého úseku nedá určit doba letu z GPX, objeví se **Průměrná GS (kt)**. Předvyplněných **100 kt** můžete změnit. Tato rychlost platí pouze pro úseky s chybějícími údaji.
 4. V grafu posuňte ukazatel myší, dotykem či šipkami nebo vyberte otočný bod pod grafem. Vodorovná osa udává vzdálenost od vzletu v námořních mílích (NM). Nad grafem najdete také vzdálenost v km, čas průletu a osvětlenost v mlx. Svislá osa je do 1 mlx lineární, výše logaritmická.
 
+V optimistickém modelu se záře okolí mění podle polohy na trati. Při oblačnosti se stejně jako v ostatních pohledech použijí koeficienty pro podmínky **za městem**. Aplikace zachová průběh trati z GPX. Pokud úsek protíná město, může se v grafu projevit vyšší záře.
+
 Soubor zůstává v prohlížeči. V optimistickém modelu se pro oblasti podél trati stahují dlaždice Lorenzova atlasu. Osvětlenost se počítá pro vodorovnou plochu u hladiny moře. Výšku z GPX model nezohledňuje.
 
 Modul [gpx.ts](src/gpx.ts) načte v prohlížeči body trati a rozšíření Leaflet4Flight. [flight-plan.ts](src/flight-plan.ts) určí vzdálenosti v NM, dobu letu a případný čas vzletu. Pravidla pro časové značky, rychlosti a zdržení popisuje [specifikace](spec.md). Výpočty včetně přeletu půlnoci ověřuje `npm test`, čtení XML ověřuje `npm run test:browser`.
@@ -48,7 +50,7 @@ Každý push větve nebo tagu spustí testy a produkční sestavení. Po úspěc
 - U zaměřovače je celková osvětlenost. Kliknutím na hodnotu rozbalíte příspěvky Slunce, Měsíce, hvězd a ostatního pozadí oblohy. Mapa, tabulka i graf zobrazují slabé světlo v mililuxech (mlx) a od 1 000 mlx přepnou na luxy (lx).
 - Oblačnost zvolíte uprostřed horního okraje mapy nebo v záložkách **Tabulka**, **Graf** a **Trať**. Volba je společná pro všechny pohledy a platí i pro celou trať. Výchozí volba **SKC** znamená jasnou oblohu.
 - V nabídce **Model** vlevo nahoře na mapě vyberete způsob výpočtu osvětlenosti. Výchozí **pesimistický** model používá pevné noční pozadí a vynechává záři měst. **Optimistický** model počítá světlo hvězd a ostatní pozadí oblohy podle místa, data a času UTC a přičítá odhad záře měst. Je dostupný jen online. Volba je společná pro mapu, tabulku, graf i trať.
-- V **optimistickém** modelu při FEW, SCT, BKN nebo OVC nastavíte **Základnu** oblačnosti ve stopách nad zemí (výchozí **2 000 ft AGL**) a **Scénář** pro odraz světla okolních sídel. Výchozí scénář je **za městem**. Výšku potvrďte klávesou Enter nebo opuštěním pole. Nastavení platí pro celou noc i celou trať.
+- V **optimistickém** modelu při FEW, SCT, BKN nebo OVC nastavíte **Základnu** oblačnosti ve stopách nad zemí (výchozí **2 000 ft AGL**). Výšku potvrďte klávesou Enter nebo opuštěním pole. Mapa, tabulka, graf i trať používají stejnou výšku a počítají odraz a zastínění světla okolních sídel pro podmínky **za městem**.
 - Symboly obíhají kolem zaměřovače podle azimutu měřeného od geografického severu po směru hodinových ručiček. Postranní stupnice ukazují elevaci vůči obzoru. Kliknutím na pásmo **Rozbřesk a soumrak** zobrazíte časy pro vybraný den.
 - Osvětlená část měsíčního symbolu ukazuje fázi ve zvoleném čase. Při poklesu tělesa pod obzor jeho symbol ztmavne.
 - Časová osa začíná v 00:00 UTC vybraného dne a končí ve 12:00 UTC následujícího dne. Zlatý pruh označuje den od východu do západu Slunce ve vybraném místě, fialový označuje noc. Po otevření je jezdec na aktuální minutě. Kliknutím na **Začátek intervalu** zvolíte datum a čas pozorování. Posuvník mění čas po minutách, šipky po hodinách. Tlačítko **Nyní** vrátí jezdec na aktuální čas.
@@ -113,19 +115,17 @@ Atlas Davida Lorenze pro rok 2025 udává poměr umělého a referenčního při
 
 #### Odraz od oblačnosti a zastínění
 
-Pro zataženou oblohu (OVC) používá optimistický model poměry **vodorovné osvětlenosti Eᵥ** ze [studie Kocifaje, Falchiho a Kundracika (2025), tabulka 1](https://pmc.ncbi.nlm.nih.gov/articles/PMC12595471/#t01). Autoři simulovali Žilinu. Z obou variant atmosféry používáme tu s nízkou optickou tloušťkou aerosolů (AOD 0,1). Každé číslo vyjadřuje poměr umělé osvětlenosti při zatažené a jasné obloze.
+Pro zataženou oblohu (OVC) používá optimistický model poměry **vodorovné osvětlenosti Eᵥ** ze [studie Kocifaje, Falchiho a Kundracika (2025), tabulka 1](https://pmc.ncbi.nlm.nih.gov/articles/PMC12595471/#t01). Autoři simulovali Žilinu. Z obou variant atmosféry používáme tu s nízkou optickou tloušťkou aerosolů (AOD 0,1). Aplikace používá pouze hodnoty pro polohu **za městem**, vzdálenou od jeho okraje jeden průměr města. Tabulka udává poměr umělé osvětlenosti při zatažené a jasné obloze.
 
-| Scénář | 300 m | 1 000 m | 2 000 m | 4 000 m |
+| Základna oblačnosti | 300 m | 1 000 m | 2 000 m | 4 000 m |
 | --- | ---: | ---: | ---: | ---: |
-| Centrum města | 16,8 | 11,1 | 5,8 | 2,6 |
-| Okraj města | 12,2 | 9,9 | 6,3 | 3,1 |
-| Za městem, jeden průměr města od okraje | 0,4 | 1,8 | 3,9 | 5,0 |
+| Poměr osvětleností | 0,4 | 1,8 | 3,9 | 5,0 |
 
-Nízké oblaky vracejí světlo k zemi poblíž zdrojů. Zároveň brání části světla proniknout výš do atmosféry, odkud by se rozptýlilo i do vzdálenějších míst. Proto může za městem záře zeslábnout. Mezi výškami v tabulce aplikace lineárně interpoluje. Mimo rozsah použije nejbližší krajní hodnotu a uvede to u výsledku. Při 2 000 ft AGL (609,6 m) a OVC vychází pro výchozí scénář **za městem** poměr 1,02, pro centrum města 14,28.
+Nízké oblaky vracejí světlo k zemi poblíž zdrojů. Zároveň brání části světla proniknout výš do atmosféry, odkud by se rozptýlilo i do vzdálenějších míst. Proto může za městem záře zeslábnout. Mezi výškami v tabulce aplikace lineárně interpoluje. Mimo rozsah použije nejbližší krajní hodnotu a uvede to u výsledku. Při 2 000 ft AGL (609,6 m) a OVC vychází poměr 1,02.
 
 Pro částečnou oblačnost používáme [jednovrstvou aproximaci toku záření podle Zhang a kol., rovnice 2](https://doi.org/10.1175/JAS-D-22-0219.1). Pro podíl pokrytí `f` podle METAR a tabulkový poměr `R` je umělá osvětlenost `E = (1 − f) × E_jasno + f × R × E_jasno`. Tuto aproximaci přenášíme z krátkovlnného záření na noční osvětlenost. Skutečný vliv mezer mezi oblaky může být nelineární. Řádek **Umělá světelná záře** zahrnuje celý výsledek včetně odrazu a zastínění. Do součtu vstupuje jednou. Útlum přirozených zdrojů se počítá zvlášť.
 
-**Více měst a vesnic.** [Lorenzův atlas](https://djlorenz.github.io/astronomy/lp/) už v každém bodě zahrnuje společný vliv okolních zdrojů za jasna. Aplikace použije jeden ručně vybraný scénář pro jejich souhrnnou záři. V místě mezi obcemi mohou mraky současně zesílit světlo blízké vesnice a zeslabit světlo vzdáleného města. Samotný údaj z atlasu toto rozlišení neumožňuje. [Výpočet pro jednotlivé zdroje podle Kocifaje a Falchiho](https://doi.org/10.1093/mnrasl/slaf083) vyžaduje rozložení světelných emisí a závislost přenosu světla na vzdálenosti. Scénáře pro Žilinu proto slouží k porovnání možných podmínek v jiných místech.
+**Více měst a vesnic.** [Lorenzův atlas](https://djlorenz.github.io/astronomy/lp/) už v každém bodě zahrnuje společný vliv okolních zdrojů za jasna. Aplikace upraví jejich souhrnnou záři podle pokrytí oblohy a výšky základny oblaků. V místě mezi obcemi mohou mraky současně zesílit světlo blízké vesnice a zeslabit světlo vzdáleného města. Samotný údaj z atlasu toto rozlišení neumožňuje. [Výpočet pro jednotlivé zdroje podle Kocifaje a Falchiho](https://doi.org/10.1093/mnrasl/slaf083) vyžaduje rozložení světelných emisí a závislost přenosu světla na vzdálenosti.
 
 ## Mapová data a offline režim
 

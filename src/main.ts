@@ -297,20 +297,11 @@ for (const note of skyglowNotes) {
 }
 
 const bases = document.querySelectorAll<HTMLInputElement>('.cloud-layer input')
-const scenarios = document.querySelectorAll<HTMLSelectElement>('.cloud-layer select')
 for (const input of bases) {
   input.onkeydown = event => { if (event.key === 'Enter') input.blur() }
   input.onchange = () => {
-    if (input.validity.valid) cloudLayer = { ...cloudLayer, baseFt: input.valueAsNumber }
+    if (input.validity.valid) cloudLayer = { baseFt: input.valueAsNumber }
     for (const other of bases) other.value = String(cloudLayer.baseFt)
-    displaySkyglow()
-  }
-}
-for (const select of scenarios) {
-  select.value = cloudLayer.scenario
-  select.onchange = () => {
-    cloudLayer = { ...cloudLayer, scenario: select.value as CloudLayer['scenario'] }
-    for (const other of scenarios) other.value = cloudLayer.scenario
     displaySkyglow()
   }
 }
