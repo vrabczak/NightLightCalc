@@ -153,3 +153,34 @@
 @media (max-width: 520px) {
   .sky-map .leaflet-control-attribution { font-size: 7px; }
 }
+.flight-aircraft { pointer-events: none }
+.flight-aircraft svg {
+  display: block;
+  width: 100%;
+  fill: #a4ffdd;
+  stroke: #102837;
+  stroke-width: 1.8;
+  stroke-linejoin: round;
+  filter: drop-shadow(0 1px 3px #081727);
+}
+.flight-centered .sky-orbit__cross { display: none }
+.flight-centered .map-light:not([open]) { top: calc(50% + 24px) }
+#flight-start {
+  position: absolute;
+  bottom: 20px;
+  left: 12px;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 9px;
+  border: 1px solid #416877;
+  border-radius: 6px;
+  background: #132735f5;
+  color: #90ecf9;
+  font-size: 12px;
+}
+#flight-start:hover { background: #214456 }
+#flight-window { position: absolute; top: 0; height: 4px; background: #67e8f9; border-radius: 2px }
+@media (max-width: 620px) {
+  #flight-start { bottom: 16px; left: 7px; padding: 9px; font-size: 11px }
+}
